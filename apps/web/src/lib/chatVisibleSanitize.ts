@@ -18,8 +18,21 @@ const REASONING_EFFORT_BLOCK =
 const AGENT_JUNK_TAGS =
   /<\/?(?:think|thinking|assistant_scratchpad|tool_calls?|minimax:tool_call)(?:\s[^>]*)?>/gi
 
+/**
+ * Orphan / incomplete junk openers (`<tool_call` without `>`). Closed tags are
+ * handled by AGENT_JUNK_TAGS; these must also go or they stick in the assembled
+ * buffer, keep looksLeaked true, and force O(n²) full rescans on every token
+ * (Auto mid-reply freeze when thinking:disabled dumps tool XML into content).
+ */
+const AGENT_JUNK_OPENERS =
+  /<+\s*\/?\s*(?:think(?:ing)?|assistant_scratchpad|tool_calls?|minimax:tool_call)\b[^>]*/gi
+
+/**
+ * Hold only ambiguous short prefixes at EOS (`<`, `<sy`, `<to`) so the next
+ * chunk can complete a real tag. Do not hold full `<tool_call` — strip instead.
+ */
 const INCOMPLETE_LEAK_SUFFIX =
-  /(?:<+\s*\/?\s*sys(?:tem(?:[_-]?rem(?:inder)?)?)?|<\s*$|(?:^|\n)[ \t]*system[_-]?rem(?:inder)?\s*>?)$/i
+  /(?:<+\s*\/?\s*sys(?:tem(?:[_-]?rem(?:inder)?)?)?|<+\s*\/?\s*(?:tool|think|assistant_scratchpad|minimax)[a-zA-Z:_-]{0,24}|<\s*$|(?:^|\n)[ \t]*system[_-]?rem(?:inder)?\s*>?)$/i
 
 export function sanitizeDeepseekChatVisibleText(text: string): string {
   let s = String(text || '')
@@ -30,6 +43,7 @@ export function sanitizeDeepseekChatVisibleText(text: string): string {
   s = s.replace(REASONING_EFFORT_BLOCK, '\n')
   s = s.replace(/\breasoning_effort\s*=\s*\w+/gi, '')
   s = s.replace(AGENT_JUNK_TAGS, '')
+  s = s.replace(AGENT_JUNK_OPENERS, '')
   const trailingNl = /\n$/.test(s)
   s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')
   if (trailingNl && !s.endsWith('\n')) s += '\n'
@@ -59,24 +73,40 @@ export function deepseekChatTextLooksLeaked(text: string): boolean {
   )
 }
 
-/** Delta may be a split junk/leak opener (`<to`, `<sys`, …) — force a full rescan. */
+/** Delta may be a split junk/leak opener (`<to`, `<sys`, …). */
 const STREAM_LEAK_DELTA_HINT =
   /<\s*\/?\s*(?:sys|tool|think|assistant_scratchpad|minimax)|system[_-]?rem|reasoning_effort\s*=/i
 
 /**
  * Append a stream chunk without re-scanning the whole buffer every token.
  * Full-buffer sanitize is O(n) with multiple regexes — doing it per delta on a
- * growing DeepThink trace is O(n²) and freezes the tab ("Page Unresponsive").
- * Chunks are already sanitized at the SSE boundary; only re-scan when a leak
- * marker appears (incomplete tags spanning chunks).
+ * growing DeepThink / Auto answer is O(n²) and freezes the tab ("Page Unresponsive").
+ *
+ * Incomplete junk openers are stripped (not left sticky). Only short ambiguous
+ * prefixes are held for the next chunk.
  */
 export function appendSanitizedStreamText(prev: string, delta: string): string {
-  const next = String(prev || '') + String(delta || '')
-  if (!next) return next
-  if (deepseekChatTextLooksLeaked(next) || STREAM_LEAK_DELTA_HINT.test(delta || '')) {
-    return sanitizeDeepseekChatVisibleText(next)
-  }
-  return next
+  const p = String(prev || '')
+  const d = String(delta || '')
+  if (!d) return p
+  const next = p + d
+  // Join-boundary only — avoids treating a held `<tool` prefix as a permanent
+  // full-buffer dirty flag on every later clean token.
+  const join = p.slice(-16) + d.slice(0, 48)
+  const needsScan =
+    deepseekChatTextLooksLeaked(d) ||
+    STREAM_LEAK_DELTA_HINT.test(d) ||
+    STREAM_LEAK_DELTA_HINT.test(join) ||
+    deepseekChatTextLooksLeaked(join) ||
+    deepseekChatTextLooksLeaked(p)
+
+  if (!needsScan) return next
+
+  const { visible, hold } = sanitizeDeepseekChatStreamBuffer(next)
+  // Hold is only short ambiguous prefixes (looksLeaked false). Strip if not.
+  if (!hold) return visible
+  if (deepseekChatTextLooksLeaked(hold)) return visible
+  return visible + hold
 }
 
 /** Yield the SSE parse loop so React can paint Stop / Thinking during long thinks. */
@@ -129,7 +159,10 @@ export function chatStreamEventIsMeaningfulProgress(parsed: {
     return Boolean(sanitizeDeepseekChatVisibleText(parsed.contentReplace).trim())
   }
   if (parsed.delta) {
-    return Boolean(sanitizeDeepseekChatVisibleText(parsed.delta).trim())
+    if (sanitizeDeepseekChatVisibleText(parsed.delta).trim()) return true
+    // Leak-only chunks still mean the model is streaming (Auto thinking:off often
+    // dumps tool XML into content). Do not idle-abort mid-scrub.
+    return deepseekChatTextLooksLeaked(parsed.delta)
   }
   // Bare title / started / done without visible text must not keep Ask hangs alive.
   return false

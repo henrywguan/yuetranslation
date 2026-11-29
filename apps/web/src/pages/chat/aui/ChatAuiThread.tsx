@@ -156,7 +156,9 @@ function useMessageSources(): ChatSource[] {
  * Long answers still fall back to a live plain tail: full `parseBlocks` every
  * paint freezes the tab ("Page Unresponsive") once the bubble grows.
  */
-const LIVE_MARKDOWN_STREAM_MAX = 2_400
+/** Keep mid-stream MD for short answers only — denser Auto (thinking:off) replies
+ * hit the parse cliff sooner than DeepThink-paced content. */
+const LIVE_MARKDOWN_STREAM_MAX = 1_200
 const LIVE_PLAIN_PAINT = 8_000
 
 function MarkdownText() {

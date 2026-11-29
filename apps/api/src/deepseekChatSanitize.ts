@@ -20,9 +20,16 @@ const REASONING_EFFORT_BLOCK =
 const AGENT_JUNK_TAGS =
   /<\/?(?:think|thinking|assistant_scratchpad|tool_calls?|minimax:tool_call)(?:\s[^>]*)?>/gi
 
-/** Hold back a partial leak tag at the end of a stream buffer so we do not flash `<sys`. */
+/** Orphan / incomplete junk openers — see client chatVisibleSanitize.ts (Auto O(n²) freeze). */
+const AGENT_JUNK_OPENERS =
+  /<+\s*\/?\s*(?:think(?:ing)?|assistant_scratchpad|tool_calls?|minimax:tool_call)\b[^>]*/gi
+
+/**
+ * Hold only ambiguous short prefixes at EOS so the next chunk can complete a tag.
+ * Full `<tool_call` openers are stripped via AGENT_JUNK_OPENERS, not held.
+ */
 const INCOMPLETE_LEAK_SUFFIX =
-  /(?:<+\s*\/?\s*sys(?:tem(?:[_-]?rem(?:inder)?)?)?|<\s*$|(?:^|\n)[ \t]*system[_-]?rem(?:inder)?\s*>?)$/i
+  /(?:<+\s*\/?\s*sys(?:tem(?:[_-]?rem(?:inder)?)?)?|<+\s*\/?\s*(?:tool|think|assistant_scratchpad|minimax)[a-zA-Z:_-]{0,24}|<\s*$|(?:^|\n)[ \t]*system[_-]?rem(?:inder)?\s*>?)$/i
 
 /**
  * Remove system_reminder / reasoning_effort / similar junk from assistant text.
@@ -37,6 +44,7 @@ export function sanitizeDeepseekChatVisibleText(text: string): string {
   s = s.replace(REASONING_EFFORT_BLOCK, '\n')
   s = s.replace(/\breasoning_effort\s*=\s*\w+/gi, '')
   s = s.replace(AGENT_JUNK_TAGS, '')
+  s = s.replace(AGENT_JUNK_OPENERS, '')
   // Collapse runaway blank lines from removals; keep a single trailing newline if present.
   const trailingNl = /\n$/.test(s)
   s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')
@@ -67,6 +75,6 @@ export function deepseekChatTextLooksLeaked(text: string): boolean {
   return (
     /system[_-]?reminder/i.test(t) ||
     /reasoning_effort\s*=/i.test(t) ||
-    /<\/?(?:think|thinking|assistant_scratchpad)\b/i.test(t)
+    /<\/?(?:think|thinking|assistant_scratchpad|tool_calls?|minimax:tool_call)\b/i.test(t)
   )
 }

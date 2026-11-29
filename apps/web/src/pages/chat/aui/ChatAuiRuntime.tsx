@@ -1575,7 +1575,9 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
           onDelta: (delta) => {
             const firstToken = assembled.length === 0
             if (firstToken) {
-              patchThreadStreamUi(runThreadId, { thinking: false, searching: false })
+              // Clear Thinking on first visible token; keep Searching if tools are
+              // still running so Auto · Working… is not stuck over an active search.
+              patchThreadStreamUi(runThreadId, { thinking: false })
               pendingThoughtMs = thinkStartedAt.current
                 ? Date.now() - thinkStartedAt.current
                 : undefined

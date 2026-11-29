@@ -1289,8 +1289,8 @@ export function ChatPage() {
         onDelta: (delta) => {
           const firstToken = assembled.length === 0
           if (firstToken) {
+            // Clear Thinking on first token; leave Searching if tools still run.
             setThinking(false)
-            setSearching(false)
             pendingThoughtMs = thinkStartedAt.current
               ? Date.now() - thinkStartedAt.current
               : undefined

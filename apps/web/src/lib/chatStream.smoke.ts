@@ -45,8 +45,13 @@ assert.match(history, /pendingDiskWrite/, 'Disk writes coalesce via pending payl
 const auiThread = readFileSync(join(root, '../pages/chat/aui/ChatAuiThread.tsx'), 'utf8')
 assert.match(auiThread, /LIVE_REASONING_PAINT/, 'AUI DeepThink paints a live tail (no full-pre freeze)')
 assert.match(auiThread, /Auto · Working|Working…/, 'Agent busy shows Working chip when not Thinking')
-assert.match(auiThread, /LIVE_MARKDOWN_STREAM_MAX/, 'Long mid-stream answers fall back to live plain')
+assert.match(auiThread, /LIVE_MARKDOWN_STREAM_MAX\s*=\s*1_200/, 'Auto-dense replies fall back to live plain sooner')
 assert.match(auiThread, /aui-md-plain-live/, 'Live plain tail keeps tokens visible without MD freeze')
+assert.match(
+  readFileSync(join(root, '../pages/chat/aui/ChatAuiRuntime.tsx'), 'utf8'),
+  /firstToken[\s\S]*?patchThreadStreamUi\(runThreadId, \{ thinking: false \}\)/,
+  'First content token clears Thinking but leaves Searching chrome',
+)
 
 const convert = readFileSync(join(root, '../pages/chat/aui/convertChatMessage.ts'), 'utf8')
 assert.match(

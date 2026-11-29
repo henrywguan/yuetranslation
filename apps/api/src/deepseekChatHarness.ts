@@ -853,9 +853,12 @@ export async function* streamDeepseekChatHarness(
         if (
           deepseekChatTextLooksLeaked(assistantContent) ||
           /<\s*\/?\s*sys/i.test(assistantContent) ||
+          /<\s*\/?\s*(?:tool|think|assistant_scratchpad|minimax)/i.test(assistantContent) ||
           /(?:^|\n)[ \t]*system[_-]?rem/i.test(assistantContent)
         ) {
           const { visible, hold } = sanitizeDeepseekChatStreamBuffer(assistantContent)
+          // Hold stays server-side for split-tag reassembly; clients only see visible
+          // (avoids sticky incomplete `<tool_call` in the painted buffer).
           assistantContent = visible + hold
           yield { kind: 'content_replace', text: visible }
         } else {

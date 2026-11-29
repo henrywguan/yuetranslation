@@ -110,6 +110,33 @@ assert.match(splitJunk, /Answer:/)
 assert.match(splitJunk, /done/)
 assert.ok(!/tool_call/i.test(splitJunk), 'split tool_call tags are scrubbed on assemble')
 
+// Incomplete `<tool_call` must not stick in the buffer (Auto mid-reply O(n²) freeze).
+const sticky = appendSanitizedStreamText('Mid reply.\n', '<tool_call')
+assert.match(sticky, /Mid reply/)
+assert.ok(!/tool_call/i.test(sticky), 'incomplete tool_call opener is not committed')
+assert.equal(deepseekChatTextLooksLeaked(sticky), false, 'committed buffer stays non-leaky')
+let afterSticky = sticky
+for (let i = 0; i < 400; i++) {
+  afterSticky = appendSanitizedStreamText(afterSticky, `token-${i} `)
+}
+assert.match(afterSticky, /token-0/)
+assert.match(afterSticky, /token-399/)
+assert.equal(
+  deepseekChatTextLooksLeaked(afterSticky),
+  false,
+  'long Auto continuation after junk opener stays clean (no sticky rescan mode)',
+)
+
+const toolHold = sanitizeDeepseekChatStreamBuffer('Visible.\n\n<tool_call')
+assert.equal(toolHold.visible.trim(), 'Visible.')
+assert.match(toolHold.hold, /<tool_call/)
+
+assert.equal(
+  chatStreamEventIsMeaningfulProgress({ delta: '<tool_call' }),
+  true,
+  'Leak-only deltas still count as stream progress (no idle abort mid-scrub)',
+)
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const apiSrc = readFileSync(path.resolve(here, './api.ts'), 'utf8')
 assert.match(apiSrc, /CHAT_STREAM_IDLE_MS/, 'streamDeepseekChat has idle watchdog')
