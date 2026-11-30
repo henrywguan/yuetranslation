@@ -1,5 +1,5 @@
 /**
- * Offline smoke: cloud project snapshot / merge helpers.
+ * Offline smoke: cloud project snapshot / merge helpers + auto-sync dirty checks.
  * Run: npx tsx apps/web/src/lib/chatCloudSync.smoke.ts
  */
 import assert from 'node:assert/strict'
@@ -8,9 +8,19 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   buildCloudProjectSnapshot,
+  CHAT_CLOUD_AUTO_SYNC_INTERVAL_MS,
+  cloudProjectContentMtime,
+  isCloudProjectLocallyNewer,
   mergeCloudThreadsIntoHistory,
 } from './chatCloudSync.js'
-import { createProject, emptyInboxState, setWorkspaceRef, createWorkspace } from './chatInbox.js'
+import {
+  createProject,
+  createWorkspace,
+  emptyInboxState,
+  isCloudBackedProject,
+  markProjectCloudSynced,
+  setWorkspaceRef,
+} from './chatInbox.js'
 import { CHAT_DEFERRED_FEATURES } from './chatDeferred.js'
 import type { ChatThread } from './chatHistory.js'
 
@@ -83,6 +93,42 @@ const { threads: kept } = mergeCloudThreadsIntoHistory(
 )
 assert.equal(kept[0]?.title, 'Local new')
 
+// Dirty check: content mtime follows newest linked thread / project.
+const mtime = cloudProjectContentMtime(state, project.id, threads)
+assert.ok(mtime >= 20, 'mtime covers newest linked thread')
+assert.ok(mtime >= (state.projects.find((p) => p.id === project.id)?.updatedAt ?? 0))
+
+const clouded = markProjectCloudSynced(state, project.id, {
+  cloudId: project.id,
+  cloudSyncedAt: mtime,
+})
+const cloudProj = clouded.projects.find((p) => p.id === project.id)!
+assert.ok(isCloudBackedProject(cloudProj))
+assert.equal(
+  isCloudProjectLocallyNewer(cloudProj, clouded, threads),
+  false,
+  'synced stamp quiet when content mtime ≤ cloudSyncedAt',
+)
+
+const dirtyThreads: ChatThread[] = threads.map((t) =>
+  t.id === 't2' ? { ...t, updatedAt: mtime + 5_000, title: 'Two (edited)' } : t,
+)
+assert.equal(
+  isCloudProjectLocallyNewer(cloudProj, clouded, dirtyThreads),
+  true,
+  'thread edit after sync marks project locally newer',
+)
+
+const notCloud = state.projects.find((p) => p.id === project.id)!
+assert.equal(
+  isCloudProjectLocallyNewer(notCloud, state, dirtyThreads),
+  false,
+  'device-local projects never auto-sync',
+)
+
+assert.ok(CHAT_CLOUD_AUTO_SYNC_INTERVAL_MS >= 30_000, 'interval stays ≥30s to avoid API hammering')
+assert.ok(CHAT_CLOUD_AUTO_SYNC_INTERVAL_MS <= 120_000, 'interval stays ≤2m for reliability')
+
 assert.ok(
   CHAT_DEFERRED_FEATURES.includes('supabase_cloud_thread_sync'),
   'full loose-thread sync still deferred',
@@ -98,5 +144,13 @@ const syncSrc = readFileSync(join(here, 'chatCloudSync.ts'), 'utf8')
 assert.match(syncSrc, /schedulePushCloudProject/)
 assert.match(syncSrc, /startChatCloudProjectSync/)
 assert.match(syncSrc, /hydrateChatCloudProjects/)
+assert.match(syncSrc, /flushPendingCloudProjectPushes/)
+assert.match(syncSrc, /isCloudProjectLocallyNewer/)
+assert.match(syncSrc, /CHAT_CLOUD_AUTO_SYNC_INTERVAL_MS/)
+assert.match(syncSrc, /visibilitychange/)
+assert.match(syncSrc, /addEventListener\('blur'/)
+assert.match(syncSrc, /pagehide/)
+assert.match(syncSrc, /addEventListener\('online'/)
+assert.match(syncSrc, /ensureAutoSyncInterval/)
 
 console.log('chatCloudSync.smoke: ok')

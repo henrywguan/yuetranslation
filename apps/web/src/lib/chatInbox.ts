@@ -275,14 +275,17 @@ export function markProjectCloudSynced(
   opts?: { cloudId?: string; cloudSyncedAt?: number },
 ): ChatInboxState {
   const now = Date.now()
-  const cloudSyncedAt = opts?.cloudSyncedAt ?? now
   const cloudId = opts?.cloudId || projectId
   return {
     ...state,
     updatedAt: now,
-    projects: state.projects.map((p) =>
-      p.id === projectId ? { ...p, cloudId, cloudSyncedAt, updatedAt: Math.max(p.updatedAt, now) } : p,
-    ),
+    projects: state.projects.map((p) => {
+      if (p.id !== projectId) return p
+      // Cover local content mtime so auto-sync dirty checks stay quiet until the next edit.
+      // Do not bump project.updatedAt — a sync stamp is not a user edit.
+      const cloudSyncedAt = Math.max(opts?.cloudSyncedAt ?? now, p.updatedAt)
+      return { ...p, cloudId, cloudSyncedAt }
+    }),
   }
 }
 

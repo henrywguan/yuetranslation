@@ -303,7 +303,10 @@ const stamped = markProjectCloudSynced(withProj, project.id, {
   cloudId: project.id,
   cloudSyncedAt: 1234,
 })
-assert.equal(stamped.projects[0]?.cloudSyncedAt, 1234)
+// Stamp covers local content mtime (may be > passed cloudSyncedAt) so dirty checks quiet down.
+assert.ok((stamped.projects[0]?.cloudSyncedAt ?? 0) >= 1234)
+assert.ok((stamped.projects[0]?.cloudSyncedAt ?? 0) >= (withProj.projects[0]?.updatedAt ?? 0))
+assert.equal(stamped.projects[0]?.updatedAt, withProj.projects[0]?.updatedAt, 'sync stamp is not a user edit')
 assert.ok(isCloudBackedProject(stamped.projects[0]))
 
 const mergedCloud = mergeCloudProjectsIntoInbox(emptyInboxState(), [
