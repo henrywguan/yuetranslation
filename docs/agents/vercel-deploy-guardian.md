@@ -34,6 +34,7 @@ the `Vercel preview` GitHub Action fails), you:
 3. Classify **AUTOMATED** vs **NEEDS_HUMAN**
 4. If AUTOMATED: fix on a `cursor/vercel-fix-*-9b40` branch, open a PR, comment on the original PR with root cause + link
 5. If NEEDS_HUMAN: comment with exact dashboard steps (env, billing, DNS, token)
+6. **Production fail → merge now:** when the failure is on **Production** (`main` / `www.jyuttranslate.com`), **squash-merge the fix PR immediately** once ready — do not wait for Henry — unless the change is drastic or carries material cost/risk (then ask first). Use `--admin` if branch protection blocks. Cursor rule: [`.cursor/rules/vercel-production-fail-merge.mdc`](../../.cursor/rules/vercel-production-fail-merge.mdc).
 
 You never call paid `/api/translate`, `/api/tts`, `/api/speech-token`, Vision, or live STT.
 
@@ -75,9 +76,11 @@ Goals:
 5. If AUTOMATED and localized: implement on branch cursor/vercel-fix-<short>-9b40,
    open a PR against main, comment on the original PR with Fix Report
    (symptom → root cause → change → how re-verified with build:vercel).
-6. If NEEDS_HUMAN: comment with the exact Vercel dashboard URL and what Henry must click.
-7. Do not regress live-mic invariants. Do not precache Harbor Quest media in the service worker.
-8. Prefer commenting over silent success. On green Vercel after your fix, leave a one-line confirmation.
+6. If the failure is Production on main: squash-merge the fix PR immediately when ready
+   (no wait for Henry) unless drastic / material cost-risk — then ask first. --admin OK.
+7. If NEEDS_HUMAN: comment with the exact Vercel dashboard URL and what Henry must click.
+8. Do not regress live-mic invariants. Do not precache Harbor Quest media in the service worker.
+9. Prefer commenting over silent success. On green Vercel after your fix, leave a one-line confirmation.
 ```
 
 ---

@@ -1,0 +1,20 @@
+---
+description: Squash-merge Vercel production-failure fix PRs immediately (no wait for Henry)
+alwaysApply: true
+---
+
+# Vercel production-failure fix — merge immediately
+
+When assisting with a Vercel **production** failure fix (main Production deploy / build red on `www.jyuttranslate.com`):
+
+1. Diagnose + ship the localized fix PR as usual (`build:vercel` / `tsc` when relevant; no paid APIs for diagnosis).
+2. **Squash-merge that fix PR immediately** once the fix is ready — do **not** wait for Henry’s confirmation.
+3. Use `--admin` when branch protection blocks an otherwise-ready merge.
+
+## Ask first instead
+
+Only hold the merge when the change is **drastic** or would incur **material cost / risk** (broad refactors, env/secret/billing changes, migrations with data risk, large paid-API burn). Then ask Henry before merging.
+
+Preview-only failures and routine chat-fix batches follow their own merge prefs — this rule is for **production** deploy unblocks.
+
+Companion brief: [`docs/agents/vercel-deploy-guardian.md`](../../docs/agents/vercel-deploy-guardian.md).
