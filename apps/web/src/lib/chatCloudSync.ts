@@ -258,7 +258,9 @@ async function pushCloudProjectNow(projectId: string, opts?: { force?: boolean }
   try {
     const state = await loadChatInbox()
     const project = state.projects.find((p) => p.id === projectId)
-    if (!isCloudBackedProject(project)) return
+    // `find` is `T | undefined`; `isCloudBackedProject` is a boolean (not a type
+    // predicate) so narrow with an explicit existence check before dirty gate.
+    if (!project || !isCloudBackedProject(project)) return
     // Skip no-op upserts unless an explicit force (rare). Interval / blur /
     // debounce all share this gate so we don't hammer the API.
     if (!opts?.force && !isCloudProjectLocallyNewer(project, state)) return
