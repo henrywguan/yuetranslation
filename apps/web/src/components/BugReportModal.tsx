@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { BiText } from './BiText'
 import {
   BUG_ISSUE_OPTIONS,
@@ -121,6 +121,7 @@ export function BugReportModal() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
+  const firstRadioRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (!open) {
@@ -150,6 +151,7 @@ export function BugReportModal() {
     if (!issueType) {
       setIssueTypeTouched(true)
       setMessage(pickTypeMessage)
+      firstRadioRef.current?.focus()
       return
     }
     const session = await getSession()
@@ -224,12 +226,13 @@ export function BugReportModal() {
               aria-invalid={issueTypeInvalid ? true : undefined}
               aria-describedby={issueTypeInvalid && message ? 'bug-report-message' : undefined}
             >
-              {BUG_ISSUE_OPTIONS.map((opt) => (
+              {BUG_ISSUE_OPTIONS.map((opt, idx) => (
                 <label
                   key={opt.id}
                   className={`bug-report-opt${issueType === opt.id ? ' is-on' : ''}`}
                 >
                   <input
+                    ref={idx === 0 ? firstRadioRef : undefined}
                     type="radio"
                     name="bug-issue-type"
                     value={opt.id}
@@ -245,8 +248,11 @@ export function BugReportModal() {
                     }}
                     onInvalid={(e) => {
                       e.preventDefault()
-                      setIssueTypeTouched(true)
-                      setMessage(pickTypeMessage)
+                      if (idx === 0) {
+                        setIssueTypeTouched(true)
+                        setMessage(pickTypeMessage)
+                        firstRadioRef.current?.focus()
+                      }
                     }}
                   />
                   <span className="bug-report-opt-icon">

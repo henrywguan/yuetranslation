@@ -59,6 +59,9 @@ assert.match(agentsMd, /Newly available/, 'AGENTS.md documents Newly available p
 assert.match(agentsMd, /no heavy polyfills/i, 'AGENTS.md prohibits heavy polyfills')
 
 assert.match(authTsx, /auth-flip\$\{mode === 'register' \? ' is-flipped' : ''\}/, 'AuthPanel keeps auth-flip intact')
+assert.match(authTsx, /key=\{`signin-\$\{faceKey\.signin\}`\}/, 'AuthPanel remounts signin form on face flip to clear :user-invalid')
+assert.match(authTsx, /key=\{`register-\$\{faceKey\.register\}`\}/, 'AuthPanel remounts register form on face flip to clear :user-invalid')
+assert.doesNotMatch(authTsx, /signUp\([\s\S]*?setMode\('signin'\)/, 'AuthPanel post-signup uses switchMode rather than setMode')
 assert.equal((authTsx.match(/aria-invalid=/g) ?? []).length, 4, 'AuthPanel syncs aria-invalid on all 4 inputs (signin + register)')
 assert.equal((authTsx.match(/onInvalid=/g) ?? []).length, 4, 'AuthPanel wires onInvalid on all 4 inputs')
 assert.match(appCss, /\.auth-float input:user-invalid,[\s\S]*?\.auth-float input\[aria-invalid='true'\]/, 'App.css styles :user-invalid + aria-invalid on auth inputs')
@@ -66,6 +69,7 @@ assert.match(appCss, /\.auth-flip\.is-flipped/, 'App.css keeps auth-flip transit
 
 assert.match(bugTsx, /<form className="bug-report-form"/, 'BugReportModal wraps fields in a form')
 assert.match(bugTsx, /type="radio"[\s\S]*?required/, 'BugReportModal uses native required radio inputs')
+assert.match(bugTsx, /if \(idx === 0\)[\s\S]*?firstRadioRef\.current\?\.focus\(\)/, 'BugReportModal handles radio onInvalid once and moves focus to first radio')
 assert.match(bugTsx, /aria-invalid=\{issueTypeInvalid \? true : undefined\}/, 'BugReportModal syncs aria-invalid for issue type')
 assert.match(bugTsx, /aria-invalid=\{toAriaInvalid\(noteValidity\)\}/, 'BugReportModal syncs aria-invalid for note textarea')
 assert.match(bugCss, /:user-invalid/, 'BugReportModal.css styles :user-invalid')
