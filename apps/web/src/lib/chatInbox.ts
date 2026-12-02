@@ -272,7 +272,7 @@ export function isCloudBackedProject(project: ChatInboxProject | null | undefine
 export function markProjectCloudSynced(
   state: ChatInboxState,
   projectId: string,
-  opts?: { cloudId?: string; cloudSyncedAt?: number },
+  opts?: { cloudId?: string; cloudSyncedAt?: number; preserveNewerLocalEdits?: boolean },
 ): ChatInboxState {
   const now = Date.now()
   const cloudId = opts?.cloudId || projectId
@@ -281,9 +281,13 @@ export function markProjectCloudSynced(
     updatedAt: now,
     projects: state.projects.map((p) => {
       if (p.id !== projectId) return p
-      // Cover local content mtime so auto-sync dirty checks stay quiet until the next edit.
       // Do not bump project.updatedAt — a sync stamp is not a user edit.
-      const cloudSyncedAt = Math.max(opts?.cloudSyncedAt ?? now, p.updatedAt)
+      // When `preserveNewerLocalEdits` is set (post-network stamp onto reloaded state),
+      // keep the uploaded snapshot's mtime so edits made mid-flight stay dirty.
+      const cloudSyncedAt =
+        opts?.preserveNewerLocalEdits && typeof opts.cloudSyncedAt === 'number'
+          ? Math.max(p.cloudSyncedAt ?? 0, opts.cloudSyncedAt)
+          : Math.max(opts?.cloudSyncedAt ?? now, p.updatedAt)
       return { ...p, cloudId, cloudSyncedAt }
     }),
   }
@@ -474,13 +478,21 @@ export function createWorkspace(
 
 export function deleteWorkspace(state: ChatInboxState, workspaceId: string): ChatInboxState {
   const now = Date.now()
+  const removed = state.workspaces.find((w) => w.id === workspaceId)
   return {
     ...state,
     updatedAt: now,
     workspaces: state.workspaces.filter((w) => w.id !== workspaceId),
-    projects: state.projects.map((p) =>
-      p.defaultWorkspaceId === workspaceId ? { ...p, defaultWorkspaceId: undefined } : p,
-    ),
+    projects: state.projects.map((p) => {
+      const clearsDefault = p.defaultWorkspaceId === workspaceId
+      const ownedByProject = Boolean(removed?.projectId && p.id === removed.projectId)
+      if (!clearsDefault && !ownedByProject) return p
+      return {
+        ...p,
+        ...(clearsDefault ? { defaultWorkspaceId: undefined } : {}),
+        updatedAt: now,
+      }
+    }),
   }
 }
 

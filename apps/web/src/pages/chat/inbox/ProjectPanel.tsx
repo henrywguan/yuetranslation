@@ -81,6 +81,7 @@ export function ProjectPanel({
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(project.title)
+  const renameIme = useImeComposition()
   const overseer =
     agents.find((a) => a.id === project.overseerAgentId) ||
     agents.find((a) => a.projectId === project.id && a.role === 'overseer')
@@ -110,9 +111,15 @@ export function ProjectPanel({
               aria-label="Rename project"
               autoFocus
               onChange={(e) => setDraft(e.target.value)}
-              onBlur={commitRename}
+              onCompositionStart={renameIme.onCompositionStart}
+              onCompositionEnd={renameIme.onCompositionEnd}
+              onBlur={() => {
+                renameIme.reset()
+                commitRename()
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
+                  if (isImeComposingKeyEvent(e, renameIme.isComposing())) return
                   e.preventDefault()
                   setEditing(false)
                 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ChatInboxProject, ThreadAgentView } from '../../../lib/chatInbox'
 import { CHAT_THREAD_DRAG_MIME } from '../../../lib/chatPrChecks'
+import { isImeComposingKeyEvent, useImeComposition } from '../../../lib/ime'
 import { ChatProjectMenu } from './ChatProjectMenu'
 import { ArchiveIcon, DeleteIcon } from './InboxIcons'
 import { InboxTickerName } from './InboxTickerName'
@@ -63,6 +64,7 @@ export function ProjectList({
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const renameIme = useImeComposition()
   const [dropTargetId, setDropTargetId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -169,9 +171,15 @@ export function ProjectList({
                           aria-label={`Rename ${p.title}`}
                           autoFocus
                           onChange={(e) => setDraft(e.target.value)}
-                          onBlur={() => commitRename(p.id)}
+                          onCompositionStart={renameIme.onCompositionStart}
+                          onCompositionEnd={renameIme.onCompositionEnd}
+                          onBlur={() => {
+                            renameIme.reset()
+                            commitRename(p.id)
+                          }}
                           onKeyDown={(e) => {
                             if (e.key === 'Escape') {
+                              if (isImeComposingKeyEvent(e, renameIme.isComposing())) return
                               e.preventDefault()
                               setEditingId(null)
                             }
