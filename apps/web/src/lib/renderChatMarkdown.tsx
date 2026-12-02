@@ -208,6 +208,11 @@ declare global {
   }
 }
 
+export const MERMAID_SCRIPT_SRC =
+  'https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js'
+export const MERMAID_SCRIPT_INTEGRITY =
+  'sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/Qi5Bg9o3zKwW2'
+
 let mermaidLoader: Promise<MermaidApi | null> | null = null
 
 async function loadMermaid(): Promise<MermaidApi | null> {
@@ -234,7 +239,10 @@ async function loadMermaid(): Promise<MermaidApi | null> {
       return
     }
     const script = document.createElement('script')
-    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js'
+    script.src = MERMAID_SCRIPT_SRC
+    script.integrity = MERMAID_SCRIPT_INTEGRITY
+    script.crossOrigin = 'anonymous'
+    script.referrerPolicy = 'no-referrer'
     script.async = true
     script.dataset.yueMermaid = '1'
     script.onload = () => boot()

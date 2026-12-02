@@ -210,3 +210,7 @@ None.
 3. Before consumer Practice Partner: hard turn cap + RPM + server-side history.
 4. Optional: guest TTS IP RL if Harbor auto-speak costs spike; Upstash shared RL; Express/`qs` bump when ready.
 5. Confirm Vercel `YUE_APP_URL=https://www.jyuttranslate.com` for CORS.
+6. **Promote CSP from Report-Only to enforced** (`vercel.json`): `Content-Security-Policy-Report-Only` is live alongside enforced `Content-Security-Policy: frame-ancestors 'self'`, and Mermaid is pinned with SHA-384 SRI (`renderChatMarkdown.tsx`). After soaking across `#/app` (Solo, Conversation + Azure STT/TTS, Cam, Docs PDF), `#/chat` (Mermaid, web search, artifacts), `#/learn` (Harbor Quest 3D + Supabase Presence), `#/pricing` (Stripe redirect), and Google/Apple OAuth with zero unexpected console violations:
+   - Optional: pass `isEvalSupported: false` in `apps/web/src/lib/pdfDocTranslate.ts` if `pdf.worker.min.mjs` logs a benign feature-test `new Function("")` report during PDF upload.
+   - Replace the `Content-Security-Policy` value in `vercel.json` with the soaked policy and remove `Content-Security-Policy-Report-Only`.
+   - Keep `apps/web/src/lib/csp.smoke.ts` green whenever editing inline `<script>` blocks in `apps/web/index.html` or bumping the pinned Mermaid version.
