@@ -1295,7 +1295,7 @@ html[data-theme='light'] .ds-chat-assistant-body code {
   color: var(--ds-text);
   resize: none;
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.45;
   min-height: 1.45rem;
   max-height: 8.5rem;
@@ -2958,4 +2958,17 @@ html[data-theme='light'] .ds-chat-assistant-body code {
   margin: 0;
   color: var(--ds-text-2);
   font-size: 0.8125rem;
+}
+
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .ds-chat-sidebar-search input,
+  .ds-chat-thread-rename input,
+  .ds-chat-workspace-path,
+  .ds-chat-workspace-select,
+  .ds-chat-workspace-schedule-input,
+  .ds-chat-workspace-editor,
+  .ds-chat-workspace-plan-editor,
+  .ds-chat-keys-row input {
+    font-size: 1rem;
+  }
 }

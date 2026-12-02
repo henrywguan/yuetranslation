@@ -9766,3 +9766,20 @@
   height: 100%;
   background: linear-gradient(90deg, #c08040, #e8a85a);
 }
+
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .hq-chat-input {
+    font-size: 1rem;
+    line-height: 1.3;
+    height: auto;
+    min-height: 2.25rem;
+  }
+
+  .hq-rpg-create-input,
+  .hq-rpg-wiki-search input,
+  .hq-rpg-hud input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .hq-rpg-hud select,
+  .hq-rpg-hud textarea {
+    font-size: 1rem;
+  }
+}

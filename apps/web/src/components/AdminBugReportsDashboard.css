@@ -830,3 +830,11 @@
   word-break: break-word;
   color: var(--muted);
 }
+
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .brd-toolbar input:not([type='checkbox']):not([type='radio']),
+  .brd-toolbar select,
+  .brd-status-row select {
+    font-size: 1rem;
+  }
+}

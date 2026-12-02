@@ -1891,6 +1891,19 @@ html[data-theme='light'] .inbox-portaled-menu.is-portaled {
   }
 }
 
+@media (max-width: 899px), (hover: none) and (pointer: coarse) {
+  .inbox-settings-rename-input,
+  .inbox-settings-notes-input,
+  .inbox-search input,
+  .inbox-list-rename input,
+  .inbox-list-rename--panel input,
+  .inbox-memory input[type='text'],
+  .inbox-memory textarea,
+  .inbox-memory--rules textarea {
+    font-size: 1rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .inbox-tile,
   .inbox-section-chevron,

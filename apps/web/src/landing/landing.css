@@ -2411,6 +2411,7 @@
   border: 1px solid var(--glass-border);
   background: var(--surface);
   color: var(--ink);
+  font-size: 1rem;
   padding: 12px 14px;
   outline: none;
 }

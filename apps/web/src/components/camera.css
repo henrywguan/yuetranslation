@@ -1538,6 +1538,7 @@ body.cam-ar-open.yue-details-open .cam-overlay-canvas {
 
 .cam-docs-dir select {
   font: inherit;
+  font-size: 1rem;
   padding: 0.45rem 0.55rem;
   border-radius: 10px;
   border: 1px solid var(--glass-border);

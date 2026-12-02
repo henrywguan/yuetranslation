@@ -1828,6 +1828,7 @@ button.spoken-line-text--action:focus-visible {
   background: color-mix(in srgb, var(--surface) 66%, transparent);
   color: var(--ink);
   font: inherit;
+  font-size: 1rem;
 }
 
 .detail-handwriting-input:focus-visible {
