@@ -751,6 +751,8 @@
   border-bottom: 1px solid var(--glass-border);
   font-size: 0.9rem;
   color: var(--ink);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
 }
 
 .admin-detail-json {
@@ -1010,5 +1012,14 @@
 @media (max-width: 800px) {
   .admin-usage-list li {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 860px), (hover: none) and (pointer: coarse) {
+  .admin-filters input:not([type='checkbox']):not([type='radio']),
+  .admin-filters select,
+  .admin-table select,
+  .admin-reset-inputs input {
+    font-size: 1rem;
   }
 }

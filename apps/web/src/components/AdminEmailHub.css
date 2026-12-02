@@ -316,6 +316,8 @@
   padding: 0.55rem 0.7rem;
   cursor: pointer;
   font: inherit;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 42px;
 }
 
 .email-hub-list-row.is-selected {
@@ -587,6 +589,8 @@
 
 .email-hub-contact-list li {
   border-bottom: 1px solid rgba(154, 240, 222, 0.08);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 38px;
 }
 
 .email-hub-contact-list li:last-child {
@@ -714,6 +718,8 @@
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.22);
   border: 1px solid rgba(154, 240, 222, 0.1);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
 }
 
 .email-hub-notice-err-email {
@@ -920,6 +926,10 @@
     max-height: min(50dvh, 320px);
   }
 
+  .email-hub-contact-list li {
+    contain-intrinsic-size: auto 46px;
+  }
+
   .email-hub-contact-list label {
     min-height: 2.75rem;
     padding: 0.65rem 0.7rem;
@@ -949,6 +959,16 @@
     flex: 1 1 0;
     min-height: 2.85rem;
     justify-content: center;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .email-hub-field input:not([type='checkbox']):not([type='radio']),
+  .email-hub-field textarea,
+  .email-hub-save-row input,
+  .email-hub-contact-tools input,
+  .email-hub-inline-label select {
+    font-size: 1rem;
   }
 }
 

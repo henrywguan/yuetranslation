@@ -149,7 +149,7 @@
   background: color-mix(in srgb, var(--surface) 80%, transparent);
   color: var(--ink-bright, #f5f7fa);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 1rem;
   resize: vertical;
   min-height: 2.75rem;
 }

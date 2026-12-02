@@ -1019,6 +1019,7 @@
 
 .account-hub-invite-input {
   width: 100%;
+  font-size: 1rem;
 }
 
 .account-hub-invite-btn {
@@ -1722,6 +1723,13 @@
 
   .account-hub-select {
     min-height: 42px;
+    font-size: 1rem;
+  }
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 959px) {
+  .account-hub-select {
+    font-size: 1rem;
   }
 }
 
@@ -1974,6 +1982,7 @@
   border: 1px solid var(--glass-border);
   background: color-mix(in srgb, var(--surface) 70%, transparent);
   color: inherit;
+  font-size: 1rem;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -2888,6 +2897,15 @@
   flex-direction: column;
   gap: 10px;
   padding-bottom: 8px;
+}
+
+.history-card-list > [role='listitem']:not(:first-child) > .history-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
+}
+
+.history-card-list > [role='listitem']:not(:first-child) > .phrasebook-card {
+  contain-intrinsic-size: auto 124px;
 }
 
 .history-card {

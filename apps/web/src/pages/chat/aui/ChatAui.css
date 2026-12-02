@@ -2469,6 +2469,7 @@
   border-radius: 0.75rem;
   padding: 0.55rem 0.75rem;
   font: inherit;
+  font-size: 1rem;
   background: var(--ds-canvas);
   color: var(--ds-text);
 }
@@ -3479,7 +3480,7 @@
   .aui-plan-artifact-input {
     max-height: min(22vh, 8.5rem);
     min-height: 3.5rem;
-    font-size: 0.74rem;
+    font-size: 1rem;
   }
 
   .aui-mode-build--save {
@@ -4137,6 +4138,13 @@
   color: var(--ds-text-2);
   text-align: center;
   line-height: 1.2;
+}
+
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .aui-plan-artifact-input,
+  .aui-diffs-commit-input {
+    font-size: 1rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

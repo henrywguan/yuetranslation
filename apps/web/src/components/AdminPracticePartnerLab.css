@@ -3213,6 +3213,7 @@ div.partner-map-next {
   background: color-mix(in srgb, var(--surface-strong) 70%, transparent);
   color: var(--ink);
   font: inherit;
+  font-size: 1rem;
 }
 
 .partner-lab-fs-type-close {
