@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isCloudBackedProject, type ChatInboxAgent, type ChatInboxProject } from '../../../lib/chatInbox'
+import { isImeComposingKeyEvent, isImeSafeEnter, useImeComposition } from '../../../lib/ime'
 import { CloudBadge } from './ProjectCloudMenu'
 
 export function ProjectDraftPanel({
@@ -13,6 +14,8 @@ export function ProjectDraftPanel({
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const titleIme = useImeComposition()
+
   return (
     <section className="inbox-section inbox-project-panel" aria-label="New project draft">
       <div className="inbox-section-head">
@@ -27,13 +30,16 @@ export function ProjectDraftPanel({
           value={title}
           placeholder="Project name"
           autoFocus
+          onCompositionStart={titleIme.onCompositionStart}
+          onCompositionEnd={titleIme.onCompositionEnd}
+          onBlur={titleIme.reset}
           onChange={(e) => onTitleChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (isImeSafeEnter(e, { composing: titleIme.isComposing(), allowShift: true })) {
               e.preventDefault()
               onConfirm()
             }
-            if (e.key === 'Escape') {
+            if (e.key === 'Escape' && !isImeComposingKeyEvent(e, titleIme.isComposing())) {
               e.preventDefault()
               onCancel()
             }

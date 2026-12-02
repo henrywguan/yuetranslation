@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ChatInboxWorkspaceKind } from '../../../lib/chatInbox'
+import { isImeComposingKeyEvent, isImeSafeEnter, useImeComposition } from '../../../lib/ime'
 
 export type ProjectWizardWorkspace = ChatInboxWorkspaceKind | 'none'
 
@@ -43,6 +44,7 @@ export function ProjectCreateWizard({
 }) {
   const [title, setTitle] = useState('')
   const [workspace, setWorkspace] = useState<ProjectWizardWorkspace>('internal')
+  const titleIme = useImeComposition()
 
   const canSubmit = title.trim().length > 0 && !busy
 
@@ -64,13 +66,16 @@ export function ProjectCreateWizard({
           placeholder="Project name"
           autoFocus
           disabled={busy}
+          onCompositionStart={titleIme.onCompositionStart}
+          onCompositionEnd={titleIme.onCompositionEnd}
+          onBlur={titleIme.reset}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && canSubmit) {
+            if (isImeSafeEnter(e, { composing: titleIme.isComposing(), allowShift: true }) && canSubmit) {
               e.preventDefault()
               onConfirm({ title: title.trim(), workspace })
             }
-            if (e.key === 'Escape') {
+            if (e.key === 'Escape' && !isImeComposingKeyEvent(e, titleIme.isComposing())) {
               e.preventDefault()
               onCancel()
             }

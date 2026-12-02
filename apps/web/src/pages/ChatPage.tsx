@@ -48,6 +48,7 @@ import {
   pushAssistantAlternate,
 } from '../lib/chatBranching'
 import { humanizeThrownError } from '../lib/apiError'
+import { isImeSafeEnter, useImeComposition } from '../lib/ime'
 import {
   isEmptyAgentReplyRecoverableError,
   isEmptyModelReplyError,
@@ -807,6 +808,7 @@ export function ChatPage() {
   const [keysFocusId, setKeysFocusId] = useState<DeepseekChatPluginKeyId | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const composerIme = useImeComposition()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -2363,11 +2365,14 @@ export function ChatPage() {
                 value={draft}
                 placeholder="Message DeepSeek"
                 disabled={busy}
+                onCompositionStart={composerIme.onCompositionStart}
+                onCompositionEnd={composerIme.onCompositionEnd}
+                onBlur={composerIme.reset}
                 onChange={(e) => {
                   setDraftAndResize(e.target.value)
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (isImeSafeEnter(e, { composing: composerIme.isComposing() })) {
                     e.preventDefault()
                     if (!busy) void send(draft)
                   }

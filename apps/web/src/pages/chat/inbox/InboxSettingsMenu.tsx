@@ -25,6 +25,7 @@ import {
   writeChatFlag,
 } from '../../../lib/chatUiPrefs'
 import { openApp } from '../../../lib/siteLinks'
+import { isImeComposingKeyEvent, isImeSafeEnter, useImeComposition } from '../../../lib/ime'
 import { useTheme } from '../../../lib/theme'
 import {
   useChatDeepAvatarCelebrateMode,
@@ -72,6 +73,7 @@ export function InboxSettingsMenu() {
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const nameInputRef = useRef<HTMLInputElement | null>(null)
+  const renameIme = useImeComposition()
   const renamingRef = useRef(false)
   const menuId = useId()
   const { theme } = useTheme()
@@ -381,15 +383,26 @@ export function InboxSettingsMenu() {
                             maxLength={CHAT_DEEP_AVATAR_NAME_MAX}
                             value={nameDraft}
                             aria-label={`Rename ${names[renameSolo]}`}
+                            onCompositionStart={renameIme.onCompositionStart}
+                            onCompositionEnd={renameIme.onCompositionEnd}
+                            onBlur={renameIme.reset}
                             onChange={(e) =>
                               setNameDraft(e.target.value.slice(0, CHAT_DEEP_AVATAR_NAME_MAX))
                             }
                             onKeyDown={(e) => {
                               e.stopPropagation()
-                              if (e.key === 'Enter') {
+                              if (
+                                isImeSafeEnter(e, {
+                                  composing: renameIme.isComposing(),
+                                  allowShift: true,
+                                })
+                              ) {
                                 e.preventDefault()
                                 commitRename()
-                              } else if (e.key === 'Escape') {
+                              } else if (
+                                e.key === 'Escape' &&
+                                !isImeComposingKeyEvent(e, renameIme.isComposing())
+                              ) {
                                 e.preventDefault()
                                 cancelRename()
                               }

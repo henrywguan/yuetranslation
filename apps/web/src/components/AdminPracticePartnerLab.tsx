@@ -43,6 +43,7 @@ import {
   type PartnerPerformance,
 } from '../lib/practicePartnerPerformance'
 import { glossForChar, isHanChar } from '../lib/charGloss'
+import { isImeSafeEnter, useImeComposition } from '../lib/ime'
 import { readLastTalk, writeLastTalk } from '../lib/practicePartnerLastTalk'
 import { missReasonFallback } from '../lib/practicePartnerMissReason'
 import {
@@ -745,6 +746,7 @@ export function AdminPracticePartnerLab({
   const [goal, setGoal] = useState<PracticePartnerGoalId>('task')
 
   const draftInputRef = useRef<HTMLInputElement | null>(null)
+  const draftIme = useImeComposition()
   const sessionRef = useRef<LiveSession | null>(null)
   const ttsLiveRef = useRef(false)
   const ttsGenRef = useRef(0)
@@ -3257,9 +3259,17 @@ export function AdminPracticePartnerLab({
                   value={draft}
                   disabled={busy || listening || !activeDrill}
                   placeholder="Type your attempt…"
+                  onCompositionStart={draftIme.onCompositionStart}
+                  onCompositionEnd={draftIme.onCompositionEnd}
+                  onBlur={draftIme.reset}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (
+                      isImeSafeEnter(e, {
+                        composing: draftIme.isComposing(),
+                        allowShift: true,
+                      })
+                    ) {
                       e.preventDefault()
                       sendDraft()
                       setFsTypeOpen(false)

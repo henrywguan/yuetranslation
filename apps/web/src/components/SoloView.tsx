@@ -16,6 +16,7 @@ import { SoloTextOnlyLangTip } from './TextOnlyLangTip'
 import { TranslateThinking } from './TranslateThinking'
 import { TranslationAlternatives } from './TranslationAlternatives'
 import { isTextOnlyLang, isVoiceLang, langDir } from '../lib/langCapabilities'
+import { isImeSafeEnter, useImeComposition } from '../lib/ime'
 import { openDeepseekChatWithPrefill } from '../lib/siteLinks'
 import { useYueStore } from '../lib/store'
 import { consumePendingShareText } from '../lib/pwaLaunch'
@@ -367,6 +368,8 @@ export function SoloView() {
   const editingRef = useRef<'upper' | 'lower' | null>(null)
   const upperInputRef = useRef<HTMLTextAreaElement>(null)
   const lowerInputRef = useRef<HTMLTextAreaElement>(null)
+  const upperIme = useImeComposition()
+  const lowerIme = useImeComposition()
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reqId = useRef(0)
   const translateRef = useRef(translateTyped)
@@ -896,6 +899,8 @@ export function SoloView() {
       )
     }
 
+    const ime = pane === 'upper' ? upperIme : lowerIme
+
     return (
       <textarea
         ref={inputRef}
@@ -915,15 +920,18 @@ export function SoloView() {
           queueMicrotask(() => fitSoloTextarea(inputRef.current))
         }}
         onBlur={() => {
+          ime.reset()
           if (editingRef.current === pane) editingRef.current = null
           onBlurEdit()
         }}
+        onCompositionStart={ime.onCompositionStart}
+        onCompositionEnd={ime.onCompositionEnd}
         onChange={(e) => {
           onChange(e.target.value)
           fitSoloTextarea(e.currentTarget)
         }}
         onKeyDown={(e) => {
-          if (e.key !== 'Enter' || e.shiftKey) return
+          if (!isImeSafeEnter(e, { composing: ime.isComposing() })) return
           e.preventDefault()
           runTranslate(draft, lang, 0, true)
         }}
