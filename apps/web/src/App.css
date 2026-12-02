@@ -1992,6 +1992,18 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--jade) 22%, transparent);
 }
 
+.auth-float input:user-invalid,
+.auth-float input[aria-invalid='true'] {
+  border-color: color-mix(in srgb, var(--danger) 72%, var(--glass-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.auth-float input:user-invalid:focus,
+.auth-float input[aria-invalid='true']:focus {
+  border-color: color-mix(in srgb, var(--danger) 85%, var(--glass-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 26%, transparent);
+}
+
 .auth-float span {
   position: absolute;
   left: 0.9rem;
@@ -2011,6 +2023,11 @@
   color: var(--mint);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.auth-float input:user-invalid + span,
+.auth-float input[aria-invalid='true'] + span {
+  color: var(--danger-ink);
 }
 
 .auth-message {

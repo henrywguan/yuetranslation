@@ -12,6 +12,8 @@ Before shipping a change that **reduces** live feedback, motion, immediacy, or p
 
 **Example:** Interim **machine translation** during speech wastes tokens — fine to avoid. Interim **transcription** preview is local STT feedback and supports the goals — removing it needs explicit approval.
 
+**Browser support (Baseline):** Baseline Widely available with an iOS Safari 17+ floor; Newly available CSS/HTML only with progressive enhancement or a small fallback; no heavy polyfills.
+
 ### Live mic (critical — do not regress)
 
 Whenever hunting bugs, reviewing a PR, or touching STT / `LiveHoldButton` / `startHold`, treat this as **release-blocking**:

@@ -18,6 +18,14 @@ import {
   supabaseEnabled,
 } from '../lib/auth'
 import { openPrivacy, openTerms } from '../lib/siteLinks'
+import {
+  createFieldValidity,
+  markFieldBlur,
+  markFieldChange,
+  markFieldInvalid,
+  toAriaInvalid,
+  type FieldValidityState,
+} from '../lib/formValidation'
 import { biPlain, ui } from '../lib/uiCopy'
 
 type Props = {
@@ -25,6 +33,15 @@ type Props = {
 }
 
 type Mode = 'signin' | 'register'
+type AuthField = 'email' | 'password'
+type AuthFieldMap = Record<Mode, Record<AuthField, FieldValidityState>>
+
+function createAuthFieldMap(): AuthFieldMap {
+  return {
+    signin: { email: createFieldValidity(), password: createFieldValidity() },
+    register: { email: createFieldValidity(), password: createFieldValidity() },
+  }
+}
 
 export function AuthPanel({ onAuthChange }: Props) {
   const open = useSyncExternalStore(subscribeAuthScreen, isAuthScreenOpen, () => false)
@@ -34,6 +51,7 @@ export function AuthPanel({ onAuthChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [signedIn, setSignedIn] = useState(false)
+  const [fields, setFields] = useState<AuthFieldMap>(createAuthFieldMap)
 
   useEffect(() => {
     void getSession().then((session) => setSignedIn(Boolean(session)))
@@ -51,10 +69,33 @@ export function AuthPanel({ onAuthChange }: Props) {
       setMode('signin')
       setMessage(null)
       setBusy(false)
+      setFields(createAuthFieldMap())
     }
   }, [open])
 
   if (!open) return null
+
+  const updateField = (
+    face: Mode,
+    field: AuthField,
+    updater: (prev: FieldValidityState) => FieldValidityState,
+  ) => {
+    setFields((prev) => ({
+      ...prev,
+      [face]: {
+        ...prev[face],
+        [field]: updater(prev[face][field]),
+      },
+    }))
+  }
+
+  const switchMode = (next: Mode) => {
+    setMode(next)
+    setFields((prev) => ({
+      ...prev,
+      [next]: { email: createFieldValidity(), password: createFieldValidity() },
+    }))
+  }
 
   const close = () => {
     closeAuthScreen()
@@ -157,7 +198,17 @@ export function AuthPanel({ onAuthChange }: Props) {
                 required
                 placeholder=" "
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={toAriaInvalid(fields.signin.email)}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  const valid = e.currentTarget.validity.valid
+                  updateField('signin', 'email', (prev) => markFieldChange(prev, valid))
+                }}
+                onBlur={(e) => {
+                  const valid = e.currentTarget.validity.valid
+                  updateField('signin', 'email', (prev) => markFieldBlur(prev, valid))
+                }}
+                onInvalid={() => updateField('signin', 'email', markFieldInvalid)}
               />
               <span>Email</span>
             </label>
@@ -169,11 +220,25 @@ export function AuthPanel({ onAuthChange }: Props) {
                 minLength={8}
                 placeholder=" "
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={toAriaInvalid(fields.signin.password)}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  const valid = e.currentTarget.validity.valid
+                  updateField('signin', 'password', (prev) => markFieldChange(prev, valid))
+                }}
+                onBlur={(e) => {
+                  const valid = e.currentTarget.validity.valid
+                  updateField('signin', 'password', (prev) => markFieldBlur(prev, valid))
+                }}
+                onInvalid={() => updateField('signin', 'password', markFieldInvalid)}
               />
               <span>Password</span>
             </label>
-            {message && mode === 'signin' ? <p className="auth-message">{message}</p> : null}
+            {message && mode === 'signin' ? (
+              <p className="auth-message" role="status" aria-live="polite">
+                {message}
+              </p>
+            ) : null}
             <button type="submit" className="auth-submit" disabled={busy}>
               <BiText copy={ui.signIn} size="sm" />
             </button>
@@ -188,7 +253,7 @@ export function AuthPanel({ onAuthChange }: Props) {
               </button>
             </p>
             <p className="auth-switch">
-              <button type="button" onClick={() => setMode('register')}>
+              <button type="button" onClick={() => switchMode('register')}>
                 <BiText copy={ui.createAccount} size="sm" />
               </button>
             </p>
@@ -227,7 +292,17 @@ export function AuthPanel({ onAuthChange }: Props) {
                 required
                 placeholder=" "
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={toAriaInvalid(fields.register.email)}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  const valid = e.currentTarget.validity.valid
+                  updateField('register', 'email', (prev) => markFieldChange(prev, valid))
+                }}
+                onBlur={(e) => {
+                  const valid = e.currentTarget.validity.valid
+                  updateField('register', 'email', (prev) => markFieldBlur(prev, valid))
+                }}
+                onInvalid={() => updateField('register', 'email', markFieldInvalid)}
               />
               <span>Email</span>
             </label>
@@ -239,11 +314,25 @@ export function AuthPanel({ onAuthChange }: Props) {
                 minLength={8}
                 placeholder=" "
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={toAriaInvalid(fields.register.password)}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  const valid = e.currentTarget.validity.valid
+                  updateField('register', 'password', (prev) => markFieldChange(prev, valid))
+                }}
+                onBlur={(e) => {
+                  const valid = e.currentTarget.validity.valid
+                  updateField('register', 'password', (prev) => markFieldBlur(prev, valid))
+                }}
+                onInvalid={() => updateField('register', 'password', markFieldInvalid)}
               />
               <span>Password</span>
             </label>
-            {message && mode === 'register' ? <p className="auth-message">{message}</p> : null}
+            {message && mode === 'register' ? (
+              <p className="auth-message" role="status" aria-live="polite">
+                {message}
+              </p>
+            ) : null}
             <button type="submit" className="auth-submit" disabled={busy}>
               <BiText copy={ui.register} size="sm" />
             </button>
@@ -258,7 +347,7 @@ export function AuthPanel({ onAuthChange }: Props) {
               </button>
             </p>
             <p className="auth-switch">
-              <button type="button" onClick={() => setMode('signin')}>
+              <button type="button" onClick={() => switchMode('signin')}>
                 <BiText copy={ui.signIn} size="sm" />
               </button>
             </p>
