@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CHAT_CLOUD_HYDRATE_EVENT } from '../../../lib/chatCloudSync'
+import { CHAT_CLOUD_HYDRATE_EVENT, CHAT_CLOUD_SYNCED_EVENT } from '../../../lib/chatCloudSync'
 import {
   attachThreadToProject,
   createProject,
@@ -60,7 +60,7 @@ export function useChatInbox() {
     }, 180)
   }, [])
 
-  // Cloud hydrate writes IDB directly — mirror into React without a second disk write.
+  // Cloud hydrate & background sync write IDB directly — mirror into React without a second disk write.
   useEffect(() => {
     const onHydrate = (e: Event) => {
       const detail = (e as CustomEvent<{ inbox?: ChatInboxState }>).detail
@@ -68,8 +68,25 @@ export function useChatInbox() {
       stateRef.current = detail.inbox
       setState(detail.inbox)
     }
+    const onSynced = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ projectId?: string; cloudId?: string; cloudSyncedAt?: number }>
+      ).detail
+      if (!detail?.projectId || typeof detail.cloudSyncedAt !== 'number') return
+      const next = markProjectCloudSynced(stateRef.current, detail.projectId, {
+        cloudId: detail.cloudId,
+        cloudSyncedAt: detail.cloudSyncedAt,
+        preserveNewerLocalEdits: true,
+      })
+      stateRef.current = next
+      setState(next)
+    }
     window.addEventListener(CHAT_CLOUD_HYDRATE_EVENT, onHydrate)
-    return () => window.removeEventListener(CHAT_CLOUD_HYDRATE_EVENT, onHydrate)
+    window.addEventListener(CHAT_CLOUD_SYNCED_EVENT, onSynced)
+    return () => {
+      window.removeEventListener(CHAT_CLOUD_HYDRATE_EVENT, onHydrate)
+      window.removeEventListener(CHAT_CLOUD_SYNCED_EVENT, onSynced)
+    }
   }, [])
 
   useEffect(() => {

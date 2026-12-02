@@ -50,6 +50,8 @@ export type ChatCloudProjectHydrate = {
 
 /** Dispatched after cloud hydrate merges threads into local history. */
 export const CHAT_CLOUD_HYDRATE_EVENT = 'yue-chat-cloud-hydrate'
+/** Dispatched after a background cloud push stamps a project's cloudId / cloudSyncedAt. */
+export const CHAT_CLOUD_SYNCED_EVENT = 'yue-chat-cloud-synced'
 
 /** Debounce after inbox / thread writes before upserting a cloud-backed project. */
 const PUSH_DEBOUNCE_MS = 900
@@ -133,6 +135,30 @@ export function buildCloudProjectSnapshot(
   return { project, agents, workspaces, threads: pruned }
 }
 
+/**
+ * Compute the `cloudSyncedAt` stamp for an uploaded snapshot without advancing
+ * past edits made while the network request was in flight.
+ */
+export function computeUploadedCloudSyncedAt(
+  uploadedMtime: number,
+  serverSyncedAt: number,
+  uploadStartedAt: number,
+): number {
+  if (uploadedMtime > 0) return uploadedMtime
+  return serverSyncedAt || uploadStartedAt
+}
+
+let inboxStampQueue: Promise<void> = Promise.resolve()
+
+function enqueueInboxStamp<T>(fn: () => Promise<T>): Promise<T> {
+  const run = inboxStampQueue.then(fn, fn)
+  inboxStampQueue = run.then(
+    () => undefined,
+    () => undefined,
+  )
+  return run
+}
+
 export async function uploadProjectToCloud(
   projectId: string,
   opts?: { state?: ChatInboxState; threads?: ChatThread[] },
@@ -143,9 +169,11 @@ export async function uploadProjectToCloud(
   state: ChatInboxState
 }> {
   if (!online()) throw new Error('You are offline — connect to move this project to cloud.')
+  const uploadStartedAt = Date.now()
   const state = opts?.state || (await loadChatInbox())
   const snap = buildCloudProjectSnapshot(state, projectId, opts?.threads)
   if (!snap) throw new Error('Project not found.')
+  const uploadedMtime = cloudProjectContentMtime(state, projectId, snap.threads)
 
   const { moveChatCloudProject } = await import('./api')
   const result = await moveChatCloudProject(projectId, {
@@ -164,17 +192,37 @@ export async function uploadProjectToCloud(
     threads: snap.threads,
   })
 
-  // Stamp must cover every uploaded content mtime (threads may outpace project.updatedAt)
-  // so interval / blur dirty checks stay quiet until the next real edit.
-  const uploadedMtime = cloudProjectContentMtime(state, projectId, snap.threads)
-  const syncedAt = Math.max(result.cloudSyncedAt, uploadedMtime, Date.now())
-  const next = markProjectCloudSynced(state, projectId, {
-    cloudId: result.cloudId,
-    cloudSyncedAt: syncedAt,
+  // Stamp the snapshot's content mtime (not post-response Date.now()) so edits
+  // made while the upload was in flight remain dirty and get pushed next.
+  const syncedAt = computeUploadedCloudSyncedAt(
+    uploadedMtime,
+    result.cloudSyncedAt,
+    uploadStartedAt,
+  )
+  // Serialize read-modify-write against IDB so parallel project pushes and
+  // concurrent user edits are never overwritten by a stale pre-request snapshot.
+  const next = await enqueueInboxStamp(async () => {
+    const latest = await loadChatInbox()
+    const stamped = markProjectCloudSynced(latest, projectId, {
+      cloudId: result.cloudId,
+      cloudSyncedAt: syncedAt,
+      preserveNewerLocalEdits: true,
+    })
+    suppressPushUntil = Date.now() + 1_500
+    await saveChatInbox(stamped)
+    return stamped
   })
-  // Avoid an immediate re-upsert from the inbox-changed listener.
-  suppressPushUntil = Date.now() + 1_500
-  await saveChatInbox(next)
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent(CHAT_CLOUD_SYNCED_EVENT, {
+          detail: { projectId, cloudId: result.cloudId, cloudSyncedAt: syncedAt },
+        }),
+      )
+    } catch {
+      /* ignore */
+    }
+  }
   return {
     cloudId: result.cloudId,
     cloudSyncedAt: syncedAt,
@@ -255,6 +303,7 @@ async function pushCloudProjectNow(projectId: string, opts?: { force?: boolean }
   if (pushing.has(projectId)) return
   if (!online()) return
   pushing.add(projectId)
+  let needsFollowUp = false
   try {
     const state = await loadChatInbox()
     const project = state.projects.find((p) => p.id === projectId)
@@ -264,11 +313,25 @@ async function pushCloudProjectNow(projectId: string, opts?: { force?: boolean }
     // Skip no-op upserts unless an explicit force (rare). Interval / blur /
     // debounce all share this gate so we don't hammer the API.
     if (!opts?.force && !isCloudProjectLocallyNewer(project, state)) return
-    await uploadProjectToCloud(projectId, { state })
+    const { state: latestState } = await uploadProjectToCloud(projectId, { state })
+    const latestProject = latestState.projects.find((p) => p.id === projectId)
+    if (latestProject && isCloudProjectLocallyNewer(latestProject, latestState)) {
+      needsFollowUp = true
+    }
   } catch {
     /* offline / auth — local cache still works */
   } finally {
     pushing.delete(projectId)
+  }
+  if (needsFollowUp && typeof window !== 'undefined') {
+    // Re-queue if edits landed while the upload was in flight (bypass suppressPushUntil).
+    const prev = pushTimers.get(projectId)
+    if (prev != null) window.clearTimeout(prev)
+    const handle = window.setTimeout(() => {
+      pushTimers.delete(projectId)
+      void pushCloudProjectNow(projectId)
+    }, PUSH_DEBOUNCE_MS)
+    pushTimers.set(projectId, handle)
   }
 }
 
@@ -342,17 +405,21 @@ function onWindowBlurFlush() {
   flushPendingCloudProjectPushes()
 }
 
+function onInboxChangedSchedule(e: Event) {
+  const state = (e as CustomEvent<ChatInboxState>).detail
+  if (state) scheduleAllCloudProjects(state)
+}
+
+function onThreadsChangedSchedule(e: Event) {
+  const threads = (e as CustomEvent<ChatThread[]>).detail
+  if (Array.isArray(threads)) scheduleCloudProjectsForThreads(threads)
+}
+
 function ensureListeners() {
   if (listenersStarted || typeof window === 'undefined') return
   listenersStarted = true
-  window.addEventListener(CHAT_INBOX_CHANGED_EVENT, ((e: CustomEvent<ChatInboxState>) => {
-    const state = e.detail
-    if (state) scheduleAllCloudProjects(state)
-  }) as EventListener)
-  window.addEventListener(CHAT_THREADS_CHANGED_EVENT, ((e: CustomEvent<ChatThread[]>) => {
-    const threads = e.detail
-    if (Array.isArray(threads)) scheduleCloudProjectsForThreads(threads)
-  }) as EventListener)
+  window.addEventListener(CHAT_INBOX_CHANGED_EVENT, onInboxChangedSchedule)
+  window.addEventListener(CHAT_THREADS_CHANGED_EVENT, onThreadsChangedSchedule)
   // Tab lose-focus / background: flush dirty cloud projects so a switch-away
   // or phone Home doesn't strand the last edit behind the 900ms debounce.
   document.addEventListener('visibilitychange', onVisibilityChangeFlush)
@@ -385,6 +452,14 @@ export function startChatCloudProjectSync() {
 
 /** Test helper — reset module latches between smokes. */
 export function resetChatCloudSyncForTests() {
+  if (listenersStarted && typeof window !== 'undefined') {
+    window.removeEventListener(CHAT_INBOX_CHANGED_EVENT, onInboxChangedSchedule)
+    window.removeEventListener(CHAT_THREADS_CHANGED_EVENT, onThreadsChangedSchedule)
+    document.removeEventListener('visibilitychange', onVisibilityChangeFlush)
+    window.removeEventListener('blur', onWindowBlurFlush)
+    window.removeEventListener('pagehide', flushPendingCloudProjectPushes)
+    window.removeEventListener('online', flushPendingCloudProjectPushes)
+  }
   hydrateStarted = false
   listenersStarted = false
   autoSyncStarted = false

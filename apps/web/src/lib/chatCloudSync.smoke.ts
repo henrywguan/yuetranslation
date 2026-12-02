@@ -9,13 +9,16 @@ import { fileURLToPath } from 'node:url'
 import {
   buildCloudProjectSnapshot,
   CHAT_CLOUD_AUTO_SYNC_INTERVAL_MS,
+  CHAT_CLOUD_SYNCED_EVENT,
   cloudProjectContentMtime,
+  computeUploadedCloudSyncedAt,
   isCloudProjectLocallyNewer,
   mergeCloudThreadsIntoHistory,
 } from './chatCloudSync.js'
 import {
   createProject,
   createWorkspace,
+  deleteWorkspace,
   emptyInboxState,
   isCloudBackedProject,
   markProjectCloudSynced,
@@ -126,6 +129,48 @@ assert.equal(
   'device-local projects never auto-sync',
 )
 
+// Mid-flight edit preservation: uploaded stamp stays at snapshot mtime (not post-response Date.now()),
+// and stamping reloaded state with preserveNewerLocalEdits keeps concurrent edits dirty.
+const uploadedStamp = computeUploadedCloudSyncedAt(mtime, mtime + 5_000, mtime + 2_000)
+assert.equal(uploadedStamp, mtime, 'uploaded stamp tracks snapshot content mtime')
+const editedMidFlight = {
+  ...clouded,
+  projects: clouded.projects.map((p) =>
+    p.id === project.id ? { ...p, title: 'Renamed mid-flight', updatedAt: mtime + 1_500 } : p,
+  ),
+}
+const stampedAfterFlight = markProjectCloudSynced(editedMidFlight, project.id, {
+  cloudId: project.id,
+  cloudSyncedAt: uploadedStamp,
+  preserveNewerLocalEdits: true,
+})
+const postFlightProj = stampedAfterFlight.projects.find((p) => p.id === project.id)!
+assert.equal(postFlightProj.title, 'Renamed mid-flight', 'reloaded state preserves concurrent title edit')
+assert.equal(
+  isCloudProjectLocallyNewer(postFlightProj, stampedAfterFlight, threads),
+  true,
+  'mid-flight project edit remains dirty after earlier upload finishes',
+)
+
+// Deleting a workspace from a cloud-backed project bumps project.updatedAt so auto-sync sees it.
+const afterDelWs = deleteWorkspace(
+  {
+    ...clouded,
+    projects: clouded.projects.map((p) =>
+      p.id === project.id ? { ...p, updatedAt: mtime - 10_000, cloudSyncedAt: mtime - 5_000 } : p,
+    ),
+  },
+  workspace.id,
+)
+const delWsProj = afterDelWs.projects.find((p) => p.id === project.id)!
+assert.equal(
+  isCloudProjectLocallyNewer(delWsProj, afterDelWs, threads),
+  true,
+  'deleting a workspace marks its cloud-backed project locally newer',
+)
+
+assert.equal(CHAT_CLOUD_SYNCED_EVENT, 'yue-chat-cloud-synced')
+
 assert.ok(CHAT_CLOUD_AUTO_SYNC_INTERVAL_MS >= 30_000, 'interval stays ≥30s to avoid API hammering')
 assert.ok(CHAT_CLOUD_AUTO_SYNC_INTERVAL_MS <= 120_000, 'interval stays ≤2m for reliability')
 
@@ -147,10 +192,19 @@ assert.match(syncSrc, /hydrateChatCloudProjects/)
 assert.match(syncSrc, /flushPendingCloudProjectPushes/)
 assert.match(syncSrc, /isCloudProjectLocallyNewer/)
 assert.match(syncSrc, /CHAT_CLOUD_AUTO_SYNC_INTERVAL_MS/)
+assert.match(syncSrc, /CHAT_CLOUD_SYNCED_EVENT/)
+assert.match(syncSrc, /enqueueInboxStamp/)
+assert.match(syncSrc, /preserveNewerLocalEdits:\s*true/)
 assert.match(syncSrc, /visibilitychange/)
 assert.match(syncSrc, /addEventListener\('blur'/)
 assert.match(syncSrc, /pagehide/)
 assert.match(syncSrc, /addEventListener\('online'/)
 assert.match(syncSrc, /ensureAutoSyncInterval/)
+
+const useInboxSrc = readFileSync(
+  join(here, '../pages/chat/inbox/useChatInbox.ts'),
+  'utf8',
+)
+assert.match(useInboxSrc, /CHAT_CLOUD_SYNCED_EVENT/, 'useChatInbox mirrors background cloud sync stamps')
 
 console.log('chatCloudSync.smoke: ok')
