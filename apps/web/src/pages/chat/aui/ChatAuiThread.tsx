@@ -55,6 +55,7 @@ import {
   type ChatMentionItem,
 } from '../../../lib/chatComposerContext'
 import { consumeChatPrefill } from '../../../lib/chatExport'
+import { isImeSafeEnter, useImeComposition } from '../../../lib/ime'
 import {
   LIVE_REASONING_PAINT,
   type ChatSearchStep,
@@ -642,6 +643,7 @@ function ComposerChrome({
   const draft = useAuiState((s) => s.composer.text)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const ocrInputRef = useRef<HTMLInputElement>(null)
+  const composerIme = useImeComposition()
   const [pluginsOpen, setPluginsOpen] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
   const [keysFocusId, setKeysFocusId] = useState<DeepseekChatPluginKeyId | null>(null)
@@ -1263,10 +1265,12 @@ function ComposerChrome({
               // While running, assistant-ui blocks Submit — capture Enter here to queue.
               submitMode={busy ? 'none' : 'enter'}
               unstable_insertNewlineOnTouchEnter
+              onCompositionStart={composerIme.onCompositionStart}
+              onCompositionEnd={composerIme.onCompositionEnd}
+              onBlur={composerIme.reset}
               onKeyDown={(e) => {
                 if (!busy) return
-                if (e.key !== 'Enter' || e.shiftKey) return
-                if (e.nativeEvent.isComposing) return
+                if (!isImeSafeEnter(e, { composing: composerIme.isComposing() })) return
                 e.preventDefault()
                 e.stopPropagation()
                 const text = draft.trim()

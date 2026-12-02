@@ -6,6 +6,7 @@ import { ResultWithDefinition } from '../components/ResultWithDefinition'
 import { TranslateThinking } from '../components/TranslateThinking'
 import { TranslationAlternatives } from '../components/TranslationAlternatives'
 import { buildLocalBreakdown, type CharBreakdown } from '../lib/jyutping'
+import { isImeSafeEnter, useImeComposition } from '../lib/ime'
 import { ui } from '../lib/uiCopy'
 
 const SAMPLES = ['hello', 'thank you', 'good morning', 'what are you doing?']
@@ -23,6 +24,7 @@ export function LiveDemo() {
   const [error, setError] = useState<string | null>(null)
   const [breakdown, setBreakdown] = useState<string | null>(null)
   const [rows, setRows] = useState<CharBreakdown[]>([])
+  const demoIme = useImeComposition()
 
   async function run(value: string) {
     const trimmed = value.trim()
@@ -83,9 +85,12 @@ export function LiveDemo() {
             className="demo-input demo-input--solo"
             value={text}
             rows={2}
+            onCompositionStart={demoIme.onCompositionStart}
+            onCompositionEnd={demoIme.onCompositionEnd}
+            onBlur={demoIme.reset}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key !== 'Enter' || e.shiftKey) return
+              if (!isImeSafeEnter(e, { composing: demoIme.isComposing() })) return
               e.preventDefault()
               void run(text)
             }}

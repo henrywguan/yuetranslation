@@ -36,6 +36,7 @@ import {
   type BadgeUsageMetric,
 } from '../lib/badgeUsagePref'
 import { saveTtsVoicePrefs, saveUsername } from '../lib/api'
+import { isImeComposingKeyEvent, isImeSafeEnter, useImeComposition } from '../lib/ime'
 import {
   PREVIEW_CMN,
   PREVIEW_EN,
@@ -479,6 +480,7 @@ export function PlanChip() {
   const [oauthName, setOauthName] = useState('')
   const [username, setUsername] = useState('')
   const [usernameDraft, setUsernameDraft] = useState('')
+  const usernameIme = useImeComposition()
   const [usernameEditing, setUsernameEditing] = useState(false)
   const [usernameBusy, setUsernameBusy] = useState(false)
   const [usernamePhase, setUsernamePhase] = useState<ButtonPhase>('idle')
@@ -1930,11 +1932,22 @@ export function PlanChip() {
                   autoCapitalize="off"
                   spellCheck={false}
                   disabled={usernameBusy}
+                  onCompositionStart={usernameIme.onCompositionStart}
+                  onCompositionEnd={usernameIme.onCompositionEnd}
+                  onBlur={usernameIme.reset}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (
+                      isImeSafeEnter(e, {
+                        composing: usernameIme.isComposing(),
+                        allowShift: true,
+                      })
+                    ) {
                       e.preventDefault()
                       void persistUsername()
-                    } else if (e.key === 'Escape') {
+                    } else if (
+                      e.key === 'Escape' &&
+                      !isImeComposingKeyEvent(e, usernameIme.isComposing())
+                    ) {
                       e.preventDefault()
                       cancelUsernameEdit()
                     }
