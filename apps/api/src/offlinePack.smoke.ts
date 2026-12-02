@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { getOfflinePack, offlinePackManifest, OFFLINE_PACK_VERSION } from './offlinePack.ts'
+import { getOfflinePack, offlinePackManifest, OFFLINE_PACK_VERSION } from './offlinePack.js'
 
 const manifest = offlinePackManifest()
 assert.equal(manifest.version, OFFLINE_PACK_VERSION)

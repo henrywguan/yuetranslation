@@ -46,6 +46,7 @@ function createAuthFieldMap(): AuthFieldMap {
 export function AuthPanel({ onAuthChange }: Props) {
   const open = useSyncExternalStore(subscribeAuthScreen, isAuthScreenOpen, () => false)
   const [mode, setMode] = useState<Mode>('signin')
+  const [faceKey, setFaceKey] = useState<Record<Mode, number>>({ signin: 0, register: 0 })
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -67,6 +68,7 @@ export function AuthPanel({ onAuthChange }: Props) {
   useEffect(() => {
     if (!open) {
       setMode('signin')
+      setFaceKey({ signin: 0, register: 0 })
       setMessage(null)
       setBusy(false)
       setFields(createAuthFieldMap())
@@ -91,6 +93,7 @@ export function AuthPanel({ onAuthChange }: Props) {
 
   const switchMode = (next: Mode) => {
     setMode(next)
+    setFaceKey((prev) => ({ ...prev, [next]: prev[next] + 1 }))
     setFields((prev) => ({
       ...prev,
       [next]: { email: createFieldValidity(), password: createFieldValidity() },
@@ -118,7 +121,7 @@ export function AuthPanel({ onAuthChange }: Props) {
       } else {
         await signUp(email.trim(), password)
         setMessage('Check your email to confirm your account, then sign in.')
-        setMode('signin')
+        switchMode('signin')
         setBusy(false)
         return
       }
@@ -179,7 +182,11 @@ export function AuthPanel({ onAuthChange }: Props) {
       <button type="button" className="auth-backdrop" aria-label="Close" onClick={close} />
       <div className="auth-stage">
         <div className={`auth-flip${mode === 'register' ? ' is-flipped' : ''}`}>
-          <form className="auth-face auth-face--front" onSubmit={(e) => void submit(e, 'signin')}>
+          <form
+            key={`signin-${faceKey.signin}`}
+            className="auth-face auth-face--front"
+            onSubmit={(e) => void submit(e, 'signin')}
+          >
             <button type="button" className="auth-close" onClick={close} aria-label="Close">
               ×
             </button>
@@ -273,7 +280,11 @@ export function AuthPanel({ onAuthChange }: Props) {
             ) : null}
           </form>
 
-          <form className="auth-face auth-face--back" onSubmit={(e) => void submit(e, 'register')}>
+          <form
+            key={`register-${faceKey.register}`}
+            className="auth-face auth-face--back"
+            onSubmit={(e) => void submit(e, 'register')}
+          >
             <button type="button" className="auth-close" onClick={close} aria-label="Close">
               ×
             </button>

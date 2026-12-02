@@ -27,7 +27,7 @@ import {
   writeChatWorkspacePanelWidth,
 } from '../../../lib/chatUiPrefs'
 import type { ChatWorkspace } from '../../../lib/chatWorkspace'
-import { startChatCloudProjectSync } from '../../../lib/chatCloudSync'
+import { startChatCloudProjectSync, stopChatCloudProjectSync } from '../../../lib/chatCloudSync'
 import { startChatDeepAvatarCloudSync } from '../../../lib/chatDeepAvatarCloudSync'
 import {
   releaseChatDeepAvatarIntroShell,
@@ -596,7 +596,10 @@ export function ChatAuiPage() {
   const unlocked = canUseDeepseekChat(entitlement) || gateUnlocked
 
   useEffect(() => {
-    if (!entitlement?.loggedIn) return
+    if (!entitlement?.loggedIn) {
+      stopChatCloudProjectSync()
+      return
+    }
     startChatDeepAvatarCloudSync(entitlement.prefs?.chatDeepAvatar ?? null)
     startChatCloudProjectSync()
   }, [entitlement?.loggedIn, entitlement?.prefs?.chatDeepAvatar])

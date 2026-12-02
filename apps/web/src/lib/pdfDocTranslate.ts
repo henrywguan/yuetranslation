@@ -30,7 +30,7 @@ async function loadPdfJs() {
 export async function getPdfPageCount(file: File): Promise<number> {
   const pdfjs = await loadPdfJs()
   const data = new Uint8Array(await file.arrayBuffer())
-  const pdf = await pdfjs.getDocument({ data }).promise
+  const pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise
   return pdf.numPages
 }
 
@@ -188,7 +188,7 @@ export async function translatePdfHybrid(
 ): Promise<{ filename: string; mime: string; dataBase64: string; pages: number }> {
   const pdfjs = await loadPdfJs()
   const data = new Uint8Array(await file.arrayBuffer())
-  const pdf = await pdfjs.getDocument({ data }).promise
+  const pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise
   const outPdf = await PDFDocument.create()
   const total = pdf.numPages
   const target = to === 'en' ? ('en' as const) : to === 'cmn' ? ('cmn' as const) : ('yue' as const)

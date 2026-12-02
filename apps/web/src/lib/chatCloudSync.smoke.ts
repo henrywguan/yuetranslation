@@ -188,6 +188,7 @@ assert.match(historyHdr, /Move project to cloud|chatCloudSync/, 'history header 
 const syncSrc = readFileSync(join(here, 'chatCloudSync.ts'), 'utf8')
 assert.match(syncSrc, /schedulePushCloudProject/)
 assert.match(syncSrc, /startChatCloudProjectSync/)
+assert.match(syncSrc, /stopChatCloudProjectSync/)
 assert.match(syncSrc, /hydrateChatCloudProjects/)
 assert.match(syncSrc, /flushPendingCloudProjectPushes/)
 assert.match(syncSrc, /isCloudProjectLocallyNewer/)
@@ -206,5 +207,11 @@ const useInboxSrc = readFileSync(
   'utf8',
 )
 assert.match(useInboxSrc, /CHAT_CLOUD_SYNCED_EVENT/, 'useChatInbox mirrors background cloud sync stamps')
+
+const authSrc = readFileSync(join(here, 'auth.ts'), 'utf8')
+assert.match(authSrc, /stopChatCloudProjectSync/, 'signOut stops cloud project auto-sync')
+
+const auiPageSrc = readFileSync(join(here, '../pages/chat/aui/ChatAuiPage.tsx'), 'utf8')
+assert.match(auiPageSrc, /stopChatCloudProjectSync/, 'ChatAuiPage stops cloud sync when logged out')
 
 console.log('chatCloudSync.smoke: ok')

@@ -155,18 +155,20 @@ export async function* streamDeepseekChatAgent(
   }
 
   // Cap exceeded — one final answer without tools.
-  const stream = await client.chat.completions.create(
+  const stream = (await client.chat.completions.create(
     {
       ...chatBaseParams(thinkingEnabled),
       stream: true,
       messages: msgs as never,
     } as never,
     opts.signal ? { signal: opts.signal } : undefined,
-  )
+  )) as unknown as AsyncIterable<{
+    choices: Array<{
+      delta?: { content?: string | null; reasoning_content?: string | null }
+    }>
+  }>
   for await (const chunk of stream) {
-    const delta = chunk.choices[0]?.delta as
-      | { content?: string | null; reasoning_content?: string | null }
-      | undefined
+    const delta = chunk.choices[0]?.delta
     if (!delta) continue
     if (delta.reasoning_content) {
       if (!announcedThinking) {

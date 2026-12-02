@@ -137,8 +137,8 @@ const skillBar = sanitizeHarborProgress({
     },
   },
 })
-assert.equal(skillBar.rpg?.skillBar.length, 7, 'API keeps a full 7-slot skill bar')
-assert.equal(skillBar.rpg?.loadoutB?.skillBar.length, 7, 'API keeps a full 7-slot loadout bar')
-assert.equal(skillBar.rpg?.skillBar[6], 'tb-7')
+assert.equal(skillBar.rpg?.skillBar?.length, 7, 'API keeps a full 7-slot skill bar')
+assert.equal(skillBar.rpg?.loadoutB?.skillBar?.length, 7, 'API keeps a full 7-slot loadout bar')
+assert.equal(skillBar.rpg?.skillBar?.[6], 'tb-7')
 
 console.log('harborQuest.smoke: ok')
