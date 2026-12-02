@@ -74,6 +74,11 @@
   color: inherit;
 }
 
+.bug-report-form {
+  display: grid;
+  gap: 14px;
+}
+
 .bug-report-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -81,6 +86,7 @@
 }
 
 .bug-report-opt {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -92,6 +98,21 @@
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.bug-report-opt:has(input:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--jade) 65%, transparent);
+  outline-offset: 2px;
+}
+
+.bug-report-opt:has(input:disabled) {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.bug-report-opt:has(input:user-invalid),
+.bug-report-grid[aria-invalid='true'] .bug-report-opt {
+  border-color: color-mix(in srgb, var(--danger) 58%, var(--glass-border));
 }
 
 .bug-report-opt.is-on {
@@ -158,6 +179,19 @@
   color: color-mix(in srgb, var(--ink-bright, #f5f7fa) 48%, transparent);
 }
 
+.bug-report-textarea:user-invalid,
+.bug-report-textarea[aria-invalid='true'] {
+  border-color: color-mix(in srgb, var(--danger) 72%, var(--glass-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.bug-report-textarea:user-invalid:focus,
+.bug-report-textarea[aria-invalid='true']:focus {
+  border-color: color-mix(in srgb, var(--danger) 85%, var(--glass-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 26%, transparent);
+  outline: none;
+}
+
 .bug-report-check {
   display: flex;
   align-items: flex-start;
@@ -189,7 +223,7 @@
 
 .bug-report-message {
   margin: 0;
-  color: var(--warn);
+  color: var(--warn, var(--danger-ink));
   font-size: 0.84rem;
   text-align: center;
 }

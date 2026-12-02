@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { BiText } from './BiText'
 import {
   BUG_ISSUE_OPTIONS,
@@ -10,6 +10,13 @@ import {
 } from '../lib/bugReport'
 import { getSession } from '../lib/auth'
 import { captureAppScreenshot } from '../lib/captureScreenshot'
+import {
+  createFieldValidity,
+  markFieldBlur,
+  markFieldChange,
+  markFieldInvalid,
+  toAriaInvalid,
+} from '../lib/formValidation'
 import { useYueStore } from '../lib/store'
 import { biPlain, ui } from '../lib/uiCopy'
 import './BugReportModal.css'
@@ -107,7 +114,9 @@ export function BugReportModal() {
   const entitlement = useYueStore((s) => s.entitlement)
 
   const [issueType, setIssueType] = useState<BugIssueType | null>(null)
+  const [issueTypeTouched, setIssueTypeTouched] = useState(false)
   const [note, setNote] = useState('')
+  const [noteValidity, setNoteValidity] = useState(createFieldValidity)
   const [allowScreenshot, setAllowScreenshot] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -116,7 +125,9 @@ export function BugReportModal() {
   useEffect(() => {
     if (!open) {
       setIssueType(null)
+      setIssueTypeTouched(false)
       setNote('')
+      setNoteValidity(createFieldValidity())
       setAllowScreenshot(false)
       setBusy(false)
       setMessage(null)
@@ -126,14 +137,19 @@ export function BugReportModal() {
 
   if (!open) return null
 
+  const issueTypeInvalid = issueTypeTouched && !issueType
+  const pickTypeMessage = biPlain(ui.bugReportPickType)
+
   const close = () => {
     closeBugReportScreen()
     setMessage(null)
   }
 
-  const onSubmit = async () => {
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault()
     if (!issueType) {
-      setMessage(biPlain(ui.bugReportPickType))
+      setIssueTypeTouched(true)
+      setMessage(pickTypeMessage)
       return
     }
     const session = await getSession()
@@ -192,7 +208,7 @@ export function BugReportModal() {
             </button>
           </div>
         ) : (
-          <>
+          <form className="bug-report-form" onSubmit={(e) => void onSubmit(e)}>
             <h2 id="bug-report-title" className="bug-report-title">
               <BiText copy={ui.bugReportTitle} size="md" />
             </h2>
@@ -200,17 +216,39 @@ export function BugReportModal() {
               <BiText copy={ui.bugReportHint} size="sm" />
             </p>
 
-            <div className="bug-report-grid" role="radiogroup" aria-label={biPlain(ui.bugReportTitle)}>
+            <div
+              className="bug-report-grid"
+              role="radiogroup"
+              aria-label={biPlain(ui.bugReportTitle)}
+              aria-required="true"
+              aria-invalid={issueTypeInvalid ? true : undefined}
+              aria-describedby={issueTypeInvalid && message ? 'bug-report-message' : undefined}
+            >
               {BUG_ISSUE_OPTIONS.map((opt) => (
-                <button
+                <label
                   key={opt.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={issueType === opt.id}
                   className={`bug-report-opt${issueType === opt.id ? ' is-on' : ''}`}
-                  disabled={busy}
-                  onClick={() => setIssueType(opt.id)}
                 >
+                  <input
+                    type="radio"
+                    name="bug-issue-type"
+                    value={opt.id}
+                    className="visually-hidden"
+                    required
+                    checked={issueType === opt.id}
+                    disabled={busy}
+                    aria-invalid={issueTypeInvalid ? true : undefined}
+                    onChange={() => {
+                      setIssueType(opt.id)
+                      setIssueTypeTouched(true)
+                      setMessage((prev) => (prev === pickTypeMessage ? null : prev))
+                    }}
+                    onInvalid={(e) => {
+                      e.preventDefault()
+                      setIssueTypeTouched(true)
+                      setMessage(pickTypeMessage)
+                    }}
+                  />
                   <span className="bug-report-opt-icon">
                     <IssueIcon type={opt.id} />
                   </span>
@@ -218,7 +256,7 @@ export function BugReportModal() {
                     <span className="bug-report-opt-en">{opt.labelEn}</span>
                     <span className="bug-report-opt-zh">{opt.labelZh}</span>
                   </span>
-                </button>
+                </label>
               ))}
             </div>
 
@@ -229,7 +267,17 @@ export function BugReportModal() {
                 maxLength={2000}
                 placeholder={biPlain(ui.bugReportNotePlaceholder)}
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
+                aria-invalid={toAriaInvalid(noteValidity)}
+                onChange={(e) => {
+                  setNote(e.target.value)
+                  const valid = e.currentTarget.validity.valid
+                  setNoteValidity((prev) => markFieldChange(prev, valid))
+                }}
+                onBlur={(e) => {
+                  const valid = e.currentTarget.validity.valid
+                  setNoteValidity((prev) => markFieldBlur(prev, valid))
+                }}
+                onInvalid={() => setNoteValidity(markFieldInvalid)}
                 disabled={busy}
               />
             </label>
@@ -244,17 +292,20 @@ export function BugReportModal() {
               <BiText copy={ui.bugReportAllowScreenshot} size="sm" />
             </label>
 
-            {message ? <p className="bug-report-message">{message}</p> : null}
+            {message ? (
+              <p id="bug-report-message" className="bug-report-message" role="alert">
+                {message}
+              </p>
+            ) : null}
 
             <button
-              type="button"
+              type="submit"
               className="bug-report-submit"
-              disabled={busy || !issueType}
-              onClick={() => void onSubmit()}
+              disabled={busy}
             >
               <BiText copy={busy ? ui.bugReportSending : ui.bugReportSend} size="sm" />
             </button>
-          </>
+          </form>
         )}
       </div>
     </div>
