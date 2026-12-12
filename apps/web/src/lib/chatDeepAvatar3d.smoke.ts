@@ -162,6 +162,9 @@ assert.match(overlaySrc, /buildStubFigure|CapsuleGeometry|SphereGeometry/, 'proc
 assert.match(overlaySrc, /ChatDeepAvatar3DGate|useChatDeepAvatar3dEnabled/, 'toggle gate + hook')
 assert.match(overlaySrc, /chatDeepAvatar3dSolosToMount/, 'Both solos → shared scene helper')
 assert.match(overlaySrc, /data-shared-office|shared office/, 'shared office frame (not dual rooms)')
+assert.match(overlaySrc, /ACESFilmicToneMapping/, 'luxury office uses ACES tone mapping')
+assert.match(overlaySrc, /practical/, 'runtime lamp practical light wired')
+assert.match(overlaySrc, /HemisphereLight/, 'runtime hemi fill')
 assert.match(overlaySrc, /shouldSnapChatDeepAvatar3dHome|writeChatDeepAvatar3dPose/, 'snap + persist')
 assert.match(overlaySrc, /isChatDeepAvatar3dPointerBlocked|DRAG_THRESHOLD/, 'mic/scroll safe drag')
 assert.match(overlaySrc, /prefers-reduced-motion|usePrefersReducedMotion/, 'reduced-motion gate')
@@ -308,6 +311,9 @@ assert.deepEqual(
       'Think',
       'Eat',
       'DeskNap',
+      'Bow',
+      'Nod',
+      'Fist',
     ]) {
       assert.ok(names.includes(need), `${who} missing clip ${need} (have ${names.join(',')})`)
     }

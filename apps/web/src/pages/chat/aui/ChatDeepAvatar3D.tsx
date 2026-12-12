@@ -330,18 +330,31 @@ async function mountScene(
   renderer.setPixelRatio(Math.min(DPR_CAP, window.devicePixelRatio || 1))
   renderer.setSize(HANDLE_SIZE_PX, HANDLE_SIZE_PX, false)
   renderer.outputColorSpace = THREE.SRGBColorSpace
+  // Luxury office grade — mirrors Jutsu AgX lookdev (warm key + cool fill).
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.08
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 40)
 
-  const hemi = new THREE.HemisphereLight(0xfff6ea, 0x445566, 0.85)
+  // Runtime light rig (GLB LGT_* are stripped — we own framing). Jade/Ink warm office.
+  const hemi = new THREE.HemisphereLight(0xfff2e4, 0x2a3a42, 0.48)
   scene.add(hemi)
-  const key = new THREE.DirectionalLight(0xfff2d8, 0.9)
-  key.position.set(-2.4, 4.2, 1.2)
+  const key = new THREE.DirectionalLight(0xffe6c4, 1.2)
+  key.position.set(-2.6, 3.4, -0.3)
   scene.add(key)
-  const fill = new THREE.PointLight(0xdde8ff, 18, 12, 2)
-  fill.position.set(1.4, 2.1, 1.8)
+  const fill = new THREE.PointLight(0xc6daff, 24, 14, 2)
+  fill.position.set(1.2, 2.0, 2.4)
   scene.add(fill)
+  const practical = new THREE.PointLight(0xffe0b0, 14, 6.5, 2)
+  practical.position.set(-1.45, 1.45, 0.2)
+  scene.add(practical)
+  const rim = new THREE.PointLight(0xb0e4f0, 11, 10, 2)
+  rim.position.set(1.5, 2.1, -1.4)
+  scene.add(rim)
+  const ceiling = new THREE.PointLight(0xf0f5ff, 16, 12, 2)
+  ceiling.position.set(0, 2.35, 0.15)
+  scene.add(ceiling)
 
   let env: THREE.Object3D | null = null
   let propsGroup: THREE.Group | null = null
