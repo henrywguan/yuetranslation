@@ -76,6 +76,7 @@ async function* chatStreamEvents(
   projectId?: string,
   projectAgents?: import('./deepseekChatProject.js').ProjectAgentWire[],
   chatMode: 'agent' | 'ask' | 'plan' = 'agent',
+  thinkingAuto = false,
 ): AsyncGenerator<
   | { kind: 'thinking' }
   | { kind: 'searching' }
@@ -97,6 +98,7 @@ async function* chatStreamEvents(
   try {
     for await (const event of streamDeepseekChatHarness(messages, {
       thinkingEnabled,
+      thinkingAuto,
       searchEnabled,
       harnessEnabled,
       chatMode,
@@ -130,11 +132,18 @@ async function* chatStreamEvents(
 
   if (searchEnabled && deepseekChatSupportsSearch()) {
     try {
-      yield* streamDeepseekChatWithSearch(messages, thinkingEnabled, signal, {
-        ...prompt,
-        mode: 'search',
-        searchEnabled: true,
-      })
+      yield* streamDeepseekChatWithSearch(
+        messages,
+        thinkingEnabled,
+        signal,
+        {
+          ...prompt,
+          mode: 'search',
+          searchEnabled: true,
+          chatMode,
+        },
+        { thinkingAuto, chatMode },
+      )
       return
     } catch (err) {
       if (signal?.aborted) throw err
@@ -147,7 +156,9 @@ async function* chatStreamEvents(
 
   yield* streamDeepseekChatAgent(messages, {
     thinkingEnabled,
-    prompt: { ...prompt, mode: 'tools', searchEnabled: false },
+    thinkingAuto,
+    chatMode,
+    prompt: { ...prompt, mode: 'tools', searchEnabled: false, chatMode },
     signal,
   })
 }
@@ -253,6 +264,7 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
           parsed.data.messages,
           {
             thinkingEnabled,
+            thinkingAuto,
             searchEnabled,
             harnessEnabled,
             chatMode,
@@ -284,7 +296,9 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
         }
         const { reply, model, reasoning } = await generateDeepseekChatAgentReply(parsed.data.messages, {
           thinkingEnabled,
-          prompt: { ...promptBase, mode: 'tools', searchEnabled: false },
+          thinkingAuto,
+          chatMode,
+          prompt: { ...promptBase, mode: 'tools', searchEnabled: false, chatMode },
         })
         recordChatCallerTurn(caller)
         res.json({ ok: true, reply, model, reasoning: reasoning || undefined })
@@ -343,6 +357,7 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
         projectId,
         projectAgents,
         chatMode,
+        thinkingAuto,
       )) {
         if (upstream.signal.aborted || res.writableEnded) break
         if (event.kind === 'thinking') {

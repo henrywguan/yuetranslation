@@ -6,7 +6,7 @@
  * Temporal context + tools live in deepseekChatPrompt / Tools / Agent.
  */
 import { z } from 'zod'
-import { DEEPSEEK_CHAT_SYSTEM_BASE } from './deepseekChatPrompt.js'
+import { DEEPSEEK_CHAT_SYSTEM_BASE, shouldAutoEnableThinking } from './deepseekChatPrompt.js'
 import { env, openaiConfigured } from './env.js'
 import { getAdmin } from './supabase.js'
 import { currentMonthKey } from './usage.js'
@@ -173,14 +173,30 @@ export type DeepseekChatStreamEvent =
 /** Keep last N turns so prompts stay bounded. */
 export const DEEPSEEK_CHAT_HISTORY_LIMIT = 24
 
-/** Room for long DeepThink research CoT + a structured answer. */
-export const DEEPSEEK_CHAT_MAX_TOKENS = 16_384
+/** Cheap / thinking-off output budget. */
+export const DEEPSEEK_CHAT_MAX_TOKENS_FAST = 16_384
+
+/** Standard DeepThink / tool-turn budget (~DeepSeek thinking default). */
+export const DEEPSEEK_CHAT_MAX_TOKENS = 32_768
+
+/** Auto / hard-Agent max-effort budget. */
+export const DEEPSEEK_CHAT_MAX_TOKENS_MAX = 65_536
 
 /** Max tool rounds per Completions harness / agent fallback turn. */
 export const DEEPSEEK_CHAT_MAX_TOOL_ROUNDS = 10
 
 /** Timeless base — prefer buildDeepseekChatSystem() for live requests. */
 export const DEEPSEEK_CHAT_SYSTEM = DEEPSEEK_CHAT_SYSTEM_BASE
+
+export type DeepseekChatReasoningEffort = 'low' | 'high' | 'max'
+
+export type DeepseekChatLlmExtrasOpts = {
+  thinkingEnabled?: boolean
+  /** True when Auto heuristic turned DeepThink on for this turn. */
+  thinkingAuto?: boolean
+  chatMode?: 'agent' | 'ask' | 'plan'
+  userText?: string
+}
 
 /** Model id for #/chat (not Solo/Cam translate). */
 export function deepseekChatModel(): string {
@@ -198,15 +214,51 @@ export function deepseekChatSupportsNativeWebTools(): boolean {
 }
 
 /**
+ * Map DeepThink / Auto / Agent hardness onto DeepSeek `reasoning_effort`.
+ * Light drafts keep thinking off via Auto; if thinking is still on, use `low`.
+ */
+export function resolveDeepseekChatReasoningEffort(
+  opts: DeepseekChatLlmExtrasOpts = {},
+): DeepseekChatReasoningEffort | null {
+  if (opts.thinkingEnabled === false) return null
+  const userText = String(opts.userText || '').trim()
+  const hard = Boolean(userText) && shouldAutoEnableThinking(userText)
+  if (opts.thinkingAuto || (opts.chatMode !== 'ask' && opts.chatMode !== 'plan' && hard)) {
+    return 'max'
+  }
+  if (userText && !hard) return 'low'
+  return 'high'
+}
+
+/** Mode-aware Completions `max_tokens` — cheap when thinking is off / low effort. */
+export function deepseekChatMaxTokens(
+  opts: DeepseekChatLlmExtrasOpts & { effort?: DeepseekChatReasoningEffort | null } = {},
+): number {
+  if (opts.thinkingEnabled === false) return DEEPSEEK_CHAT_MAX_TOKENS_FAST
+  const effort = opts.effort === undefined ? resolveDeepseekChatReasoningEffort(opts) : opts.effort
+  if (effort === 'max') return DEEPSEEK_CHAT_MAX_TOKENS_MAX
+  if (effort === 'low' || effort === null) return DEEPSEEK_CHAT_MAX_TOKENS_FAST
+  return DEEPSEEK_CHAT_MAX_TOKENS
+}
+
+/**
  * Chat Completions extras for general chat.
  * Do NOT reuse translate's thinking:disabled — that collapses Flash to a shallow answerer.
  */
-export function deepseekChatLlmExtras(thinkingEnabled = true): Record<string, unknown> {
+export function deepseekChatLlmExtras(
+  thinkingEnabledOrOpts: boolean | DeepseekChatLlmExtrasOpts = true,
+): Record<string, unknown> {
+  const opts: DeepseekChatLlmExtrasOpts =
+    typeof thinkingEnabledOrOpts === 'boolean'
+      ? { thinkingEnabled: thinkingEnabledOrOpts }
+      : thinkingEnabledOrOpts
+  const thinkingEnabled = opts.thinkingEnabled !== false
   if (!deepseekChatUsesThinking()) return {}
   if (!thinkingEnabled) return { thinking: { type: 'disabled' } }
+  const effort = resolveDeepseekChatReasoningEffort({ ...opts, thinkingEnabled: true })
   return {
     thinking: { type: 'enabled' },
-    reasoning_effort: 'high',
+    reasoning_effort: effort || 'high',
   }
 }
 

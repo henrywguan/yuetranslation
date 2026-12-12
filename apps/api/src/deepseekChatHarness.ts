@@ -9,13 +9,14 @@ import { openaiConfigured } from './env.js'
 import { openaiBetaClient, openaiClient } from './openaiClient.js'
 import {
   DEEPSEEK_CHAT_HISTORY_LIMIT,
-  DEEPSEEK_CHAT_MAX_TOKENS,
   DEEPSEEK_CHAT_MAX_TOOL_ROUNDS,
   deepseekChatLlmExtras,
+  deepseekChatMaxTokens,
   deepseekChatModel,
   deepseekChatSupportsNativeWebTools,
   deepseekChatUsesThinking,
   recentDeepseekChatMessages,
+  type DeepseekChatLlmExtrasOpts,
   type DeepseekChatMessage,
 } from './deepseekChat.js'
 import {
@@ -240,6 +241,8 @@ export type DeepseekChatHarnessEvent =
 
 export type DeepseekChatHarnessOptions = {
   thinkingEnabled?: boolean
+  /** True when Auto heuristic enabled DeepThink for this turn. */
+  thinkingAuto?: boolean
   searchEnabled?: boolean
   /** Harness UI mode — workspace tools + prompt nudge. */
   harnessEnabled?: boolean
@@ -482,14 +485,24 @@ export function formatLatestReminder(ctx: DeepseekChatPromptContext = {}): {
   }
 }
 
-function chatBaseParams(thinkingEnabled: boolean) {
+function chatBaseParams(opts: DeepseekChatLlmExtrasOpts) {
+  const thinkingEnabled = opts.thinkingEnabled !== false
   const thinking = deepseekChatUsesThinking() && thinkingEnabled
+  const extrasOpts: DeepseekChatLlmExtrasOpts = { ...opts, thinkingEnabled }
   return {
     model: deepseekChatModel(),
     ...(thinking ? {} : { temperature: 0.7 as const }),
-    max_tokens: DEEPSEEK_CHAT_MAX_TOKENS,
-    ...deepseekChatLlmExtras(thinkingEnabled),
+    max_tokens: deepseekChatMaxTokens(extrasOpts),
+    ...deepseekChatLlmExtras(extrasOpts),
   }
+}
+
+function lastUserMessageText(messages: DeepseekChatMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m?.role === 'user') return m.content
+  }
+  return ''
 }
 
 function userContentWithFiles(
@@ -638,6 +651,7 @@ export async function* streamDeepseekChatHarness(
   if (!client) throw new Error('Chat model is not configured.')
 
   const thinkingEnabled = opts.thinkingEnabled !== false
+  const thinkingAuto = opts.thinkingAuto === true
   const searchEnabled = opts.searchEnabled === true
   const harnessEnabled = opts.harnessEnabled === true
   const chatMode =
@@ -646,6 +660,12 @@ export async function* streamDeepseekChatHarness(
       : opts.prompt.chatMode === 'ask' || opts.prompt.chatMode === 'plan'
         ? opts.prompt.chatMode
         : 'agent'
+  const llmExtrasOpts: DeepseekChatLlmExtrasOpts = {
+    thinkingEnabled,
+    thinkingAuto,
+    chatMode,
+    userText: lastUserMessageText(messages),
+  }
   const sandboxSessionId = opts.sandboxSessionId || opts.prompt.sandboxSessionId
   const sandboxAttached = Boolean(sandboxSessionId && opts.userId)
   const projectId = String(opts.projectId || '').trim()
@@ -774,7 +794,7 @@ export async function* streamDeepseekChatHarness(
     }
 
     const body: Record<string, unknown> = {
-      ...chatBaseParams(thinkingEnabled),
+      ...chatBaseParams(llmExtrasOpts),
       stream: true,
       messages: msgs,
     }

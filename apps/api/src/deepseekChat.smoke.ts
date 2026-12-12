@@ -3,14 +3,18 @@ import {
   canUseDeepseekChat,
   DEEPSEEK_CHAT_CONTENT_MAX,
   DEEPSEEK_CHAT_MAX_TOKENS,
+  DEEPSEEK_CHAT_MAX_TOKENS_FAST,
+  DEEPSEEK_CHAT_MAX_TOKENS_MAX,
   DEEPSEEK_CHAT_MESSAGES_MAX,
   DEEPSEEK_CHAT_SYSTEM,
   deepseekChatLlmExtras,
+  deepseekChatMaxTokens,
   deepseekChatPayloadMessage,
   deepseekChatPayloadReason,
   deepseekChatTurnLimit,
   DeepseekChatBodySchema,
   recentDeepseekChatMessages,
+  resolveDeepseekChatReasoningEffort,
   type DeepseekChatMessage,
 } from './deepseekChat.js'
 import {
@@ -26,7 +30,56 @@ import path from 'node:path'
 assert.match(DEEPSEEK_CHAT_SYSTEM, /helpful AI assistant/i, 'System prompt is general assistant')
 assert.doesNotMatch(DEEPSEEK_CHAT_SYSTEM, /concise/i, 'Do not bias chat toward shallow brevity')
 assert.match(DEEPSEEK_CHAT_SYSTEM, /thorough/i, 'Encourage thorough answers when useful')
-assert.ok(DEEPSEEK_CHAT_MAX_TOKENS >= 4096, 'Chat needs room for thinking + answer')
+assert.ok(DEEPSEEK_CHAT_MAX_TOKENS >= 32_768, 'Chat needs room for thinking + answer')
+assert.equal(DEEPSEEK_CHAT_MAX_TOKENS_FAST, 16_384)
+assert.equal(DEEPSEEK_CHAT_MAX_TOKENS_MAX, 65_536)
+
+assert.equal(
+  resolveDeepseekChatReasoningEffort({
+    thinkingEnabled: true,
+    thinkingAuto: true,
+    userText: 'Prove that √2 is irrational',
+  }),
+  'max',
+  'Auto hard → max effort',
+)
+assert.equal(
+  resolveDeepseekChatReasoningEffort({
+    thinkingEnabled: true,
+    chatMode: 'agent',
+    userText: 'Debug why this race condition hangs',
+  }),
+  'max',
+  'hard Agent → max effort',
+)
+assert.equal(
+  resolveDeepseekChatReasoningEffort({
+    thinkingEnabled: true,
+    chatMode: 'agent',
+    userText: 'Draft a polite follow-up email',
+  }),
+  'low',
+  'light draft with thinking on → low',
+)
+assert.equal(
+  resolveDeepseekChatReasoningEffort({ thinkingEnabled: false, userText: 'hi' }),
+  null,
+  'thinking off → no effort',
+)
+assert.equal(
+  deepseekChatMaxTokens({ thinkingEnabled: false }),
+  DEEPSEEK_CHAT_MAX_TOKENS_FAST,
+  'thinking off stays cheap',
+)
+assert.equal(
+  deepseekChatMaxTokens({
+    thinkingEnabled: true,
+    thinkingAuto: true,
+    userText: 'Prove the quadratic formula step by step',
+  }),
+  DEEPSEEK_CHAT_MAX_TOKENS_MAX,
+  'max effort gets 64K headroom',
+)
 
 // Dynamic system (temporal + skills) is built per request — base stays timeless.
 const { buildDeepseekChatSystem } = await import('./deepseekChatPrompt.js')
@@ -43,6 +96,12 @@ assert.notEqual(
   'disabled',
   'Chat must not disable DeepSeek thinking',
 )
+if (extras.reasoning_effort) {
+  assert.ok(
+    ['low', 'high', 'max'].includes(String(extras.reasoning_effort)),
+    'effort is a DeepSeek ladder value',
+  )
+}
 
 assert.equal(canUseDeepseekChat('guest', false), false)
 assert.equal(canUseDeepseekChat('free', false), false)
@@ -99,10 +158,19 @@ const routes = readFileSync(
 assert.match(routes, /resolveChatCapabilities/, 'Routes resolve Auto DeepThink/Search capabilities')
 assert.match(routes, /thinkingAuto/, 'Routes emit Auto thinking SSE when heuristic fires')
 assert.match(routes, /searchAuto/, 'Routes emit Auto searching SSE when heuristic fires')
+assert.match(routes, /thinkingAuto,/, 'Routes forward thinkingAuto into harness/agent effort')
 assert.match(routes, /streamDeepseekChatHarness/, 'Routes use unified Completions harness')
 assert.match(routes, /streamDeepseekChatAgent/, 'Routes keep tool agent as fallback')
 assert.match(routes, /inboxRole/, 'Routes forward Inbox agent role into prompt')
 assert.match(routes, /projectMemory/, 'Routes forward Project memory into prompt')
+assert.match(
+  readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), './deepseekChatHarness.ts'),
+    'utf8',
+  ),
+  /deepseekChatMaxTokens/,
+  'Harness uses mode-aware max_tokens',
+)
 
 const autoBody = DeepseekChatBodySchema.safeParse({
   messages: [{ role: 'user', content: 'Hello' }],

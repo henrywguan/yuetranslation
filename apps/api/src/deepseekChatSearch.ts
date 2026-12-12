@@ -4,10 +4,12 @@
  */
 import { env, openaiConfigured } from './env.js'
 import {
-  DEEPSEEK_CHAT_MAX_TOKENS,
+  deepseekChatMaxTokens,
   deepseekChatModel,
   deepseekChatUsesThinking,
   recentDeepseekChatMessages,
+  resolveDeepseekChatReasoningEffort,
+  type DeepseekChatLlmExtrasOpts,
   type DeepseekChatMessage,
   type DeepseekChatStreamEvent,
 } from './deepseekChat.js'
@@ -49,15 +51,30 @@ export function deepseekAnthropicMessagesUrl(openaiBaseUrl = env.openaiBaseUrl):
   return `${deepseekAnthropicBaseUrl(openaiBaseUrl)}/v1/messages`
 }
 
+function lastUserMessageText(messages: DeepseekChatMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m?.role === 'user') return m.content
+  }
+  return ''
+}
+
 function anthropicMessagesPayload(
   messages: DeepseekChatMessage[],
   thinkingEnabled: boolean,
   prompt: DeepseekChatPromptContext = {},
+  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> = {},
 ): Record<string, unknown> {
   const recent = recentDeepseekChatMessages(messages)
+  const llmOpts: DeepseekChatLlmExtrasOpts = {
+    thinkingEnabled,
+    thinkingAuto: extras.thinkingAuto,
+    chatMode: extras.chatMode || prompt.chatMode,
+    userText: lastUserMessageText(messages),
+  }
   const body: Record<string, unknown> = {
     model: deepseekChatModel(),
-    max_tokens: DEEPSEEK_CHAT_MAX_TOKENS,
+    max_tokens: deepseekChatMaxTokens(llmOpts),
     stream: true,
     system: buildDeepseekChatSystem({ ...prompt, searchEnabled: true }),
     messages: recent.map((m) => ({
@@ -73,8 +90,9 @@ function anthropicMessagesPayload(
   }
   // Thinking on Anthropic path (budget_tokens ignored on DeepSeek; effort via output_config).
   if (deepseekChatUsesThinking() && thinkingEnabled) {
+    const effort = resolveDeepseekChatReasoningEffort(llmOpts) || 'high'
     body.thinking = { type: 'enabled' }
-    body.output_config = { effort: 'high' }
+    body.output_config = { effort }
   }
   return body
 }
@@ -128,6 +146,7 @@ export async function* streamDeepseekChatWithSearch(
   thinkingEnabled = true,
   signal?: AbortSignal,
   prompt: DeepseekChatPromptContext = {},
+  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> = {},
 ): AsyncGenerator<DeepseekChatSearchStreamEvent, void, unknown> {
   if (!openaiConfigured()) {
     throw new Error('Chat model is not configured.')
@@ -148,7 +167,7 @@ export async function* streamDeepseekChatWithSearch(
       'anthropic-version': '2023-06-01',
       Accept: 'text/event-stream',
     },
-    body: JSON.stringify(anthropicMessagesPayload(messages, thinkingEnabled, prompt)),
+    body: JSON.stringify(anthropicMessagesPayload(messages, thinkingEnabled, prompt, extras)),
     signal,
   })
 

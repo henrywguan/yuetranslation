@@ -70,7 +70,7 @@ export const env = {
   /**
    * Vision LLM for Cam OCR fallback (calligraphy / foil).
    * Same key/host as translate by default — set OPENAI_VISION_MODEL to a vision-capable
-   * model (e.g. deepseek-v4-flash-vision-exp or gpt-4o-mini). Empty MODEL = fallback off.
+   * model (e.g. deepseek-flash or gpt-4o-mini). Empty MODEL = fallback off.
    */
   openaiVisionApiKey: (
     process.env.OPENAI_VISION_API_KEY ||
