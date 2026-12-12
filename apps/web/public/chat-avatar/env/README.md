@@ -6,10 +6,12 @@ boy + girl inside that same room — never a second env per character.
 
 | File | Role |
 | --- | --- |
-| `office-env.glb` | Higgsfield **3D Jutsu** room shell + procedural stand-ins (~166 KiB) |
+| `office-env.glb` | Higgsfield **3D Jutsu** room shell + procedural stand-ins (~166 KiB) — Jade/Ink luxury lookdev (warm window glass + cove emissives, polished wood/metal) |
 | `props/*.glb` | Meshy image→3D heroes, **locally compressed** (simplify + 256px WebP) — ~5 MiB total |
 
 Raw Meshy exports were ~10 MiB each (~100 MiB set). Only compressed copies ship in `public/`. Runtime hides matching `PRP_*` stand-ins once a prop loads.
+
+**Lighting:** Jutsu ships `LGT_*` + emissive `MAT_glass` / `MAT_cove` / `MAT_shade` / `MAT_screen`. `#/chat` strips authored lights (we own framing) and applies a matching three.js rig (warm key, cool fill, lamp practical, rim, ceiling wash + ACES).
 
 **Snap markers** (authored as empties in Jutsu; runtime uses the constants in
 `apps/web/src/lib/chatDeepAvatar3dEnv.ts`):

@@ -212,10 +212,10 @@ export const CHAT_DEEP_AVATAR_3D_CLIP_ALIASES: Record<ChatDeepAvatarMood, readon
   celebrate: ['Wave', 'Big_Wave_Hello', 'Idle', 'idle'],
   proud: ['Idle', 'idle'],
   eureka: ['Wave', 'Big_Wave_Hello', 'Idle', 'idle'],
-  bow: ['Bow', 'Idle', 'idle'],
-  fist: ['Fist', 'Idle', 'idle'],
+  bow: ['Bow', 'Formal_Bow', 'Gentlemans_Bow', 'Idle', 'idle'],
+  fist: ['Fist', 'Victory_Fist_Pump', 'Seated_Fist_Pump', 'Idle', 'idle'],
   wave: ['Wave', 'Big_Wave_Hello', 'Wave_One_Hand', 'Idle', 'idle'],
-  nod: ['Nod', 'Idle', 'idle'],
+  nod: ['Nod', 'Agree_Gesture', 'Idle', 'idle'],
   relieved: ['Idle', 'idle'],
   sleepy: ['Sit', 'Chair_Sit_Idle_M', 'Chair_Sit_Idle_F', 'Study', 'Idle', 'idle'],
   highfive: ['Interact', 'Stand_and_Chat', 'Wave', 'Big_Wave_Hello', 'Idle', 'idle'],
@@ -238,6 +238,9 @@ export const CHAT_DEEP_AVATAR_3D_CANON_CLIPS = [
   'Work',
   'Eat',
   'DeskNap',
+  'Bow',
+  'Nod',
+  'Fist',
 ] as const
 
 /**

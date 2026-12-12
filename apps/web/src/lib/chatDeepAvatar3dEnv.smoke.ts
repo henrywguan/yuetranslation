@@ -3,7 +3,7 @@
  * Run: npx tsx apps/web/src/lib/chatDeepAvatar3dEnv.smoke.ts
  */
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -24,6 +24,32 @@ const propsDir = join(envDir, 'props')
 
 assert.equal(chatDeepAvatar3dEnvSrc(), '/chat-avatar/env/office-env.glb')
 assert.ok(existsSync(envGlb), 'office-env.glb must ship under public/chat-avatar/env/')
+
+// Luxury lookdev revision must keep snaps + cove strip (emissive ceiling wash).
+{
+  const buf = readFileSync(envGlb)
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
+  const jsonLen = view.getUint32(12, true)
+  const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
+    nodes?: { name?: string }[]
+    materials?: { name?: string; emissiveFactor?: number[] }[]
+  }
+  const nodeNames = (json.nodes ?? []).map((n) => n.name ?? '')
+  for (const need of [
+    'ENV_cove_strip',
+    'ENV_window_glass',
+    'SNAP_desk',
+    'SNAP_chair',
+    'SNAP_snack',
+    'SNAP_sofa',
+    'PATH_a',
+    'CAM_main',
+  ]) {
+    assert.ok(nodeNames.includes(need), `office-env missing ${need}`)
+  }
+  const glass = (json.materials ?? []).find((m) => m.name === 'MAT_glass')
+  assert.ok(glass?.emissiveFactor, 'MAT_glass should keep window emissive for three.js')
+}
 
 assert.ok(CHAT_DEEP_AVATAR_3D_ENV_SNAPS.chair)
 assert.ok(CHAT_DEEP_AVATAR_3D_ENV_SNAPS.snack)
