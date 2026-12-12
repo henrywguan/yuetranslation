@@ -13,22 +13,32 @@ import {
   CHAT_DEEP_AVATAR_3D_DUO_OFFSET_PX,
   CHAT_DEEP_AVATAR_3D_KEY,
   CHAT_DEEP_AVATAR_3D_POSE_KEY,
+  CHAT_DEEP_AVATAR_3D_ROOM_PICK_DIST,
   CHAT_DEEP_AVATAR_3D_SNAP_PX,
   chatDeepAvatar3dDuoDockOffsetX,
   chatDeepAvatar3dSolosToMount,
   chatDeepAvatar3dStubTint,
   chatDeepAvatarGlbSrc,
   defaultChatDeepAvatar3dPose,
+  enterChatDeepAvatar3dRoom,
+  exitChatDeepAvatar3dRoom,
   isChatDeepAvatar3dPointerBlocked,
+  lockChatDeepAvatar3dRoomDocked,
   normalizeChatDeepAvatar3dPose,
   normalizeChatDeepAvatar3dPoseMap,
+  pickChatDeepAvatar3dRoomAgent,
   readChatDeepAvatar3dEnabled,
   readChatDeepAvatar3dPose,
   resolveChatDeepAvatar3dClipName,
   shouldSnapChatDeepAvatar3dHome,
+  toggleChatDeepAvatar3dRoom,
   writeChatDeepAvatar3dEnabled,
   writeChatDeepAvatar3dPose,
 } from './chatDeepAvatar3d.ts'
+import {
+  readChatDeepAvatarDockMode,
+  writeChatDeepAvatarDockMode,
+} from './chatDeepAvatarCharacter.ts'
 import { normalizeChatDeepAvatarCloudPrefs } from './chatDeepAvatarPersona.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -51,6 +61,7 @@ assert.equal(CHAT_DEEP_AVATAR_3D_POSE_KEY, 'yue-deepseek-chat-avatar-3d-pose-v1'
 assert.ok(CHAT_DEEP_AVATAR_3D_SNAP_PX >= 48)
 assert.ok(CHAT_DEEP_AVATAR_3D_DRAG_THRESHOLD_PX >= 4)
 assert.ok(CHAT_DEEP_AVATAR_3D_DUO_OFFSET_PX >= 24)
+assert.ok(CHAT_DEEP_AVATAR_3D_ROOM_PICK_DIST >= 0.3)
 
 assert.equal(chatDeepAvatarGlbSrc('boy'), '/chat-avatar/boy/deep.glb')
 assert.equal(chatDeepAvatarGlbSrc('girl'), '/chat-avatar/girl/deep.glb')
@@ -140,7 +151,39 @@ assert.equal(
   writeChatDeepAvatar3dPose('girl', { x: 0.7, y: 0.6, docked: false })
   assert.equal(readChatDeepAvatar3dPose('girl').x, 0.7)
   assert.equal(readChatDeepAvatar3dPose('boy').x, 0.4)
+
+  // Room mode always re-locks docked (no free-float bubble).
+  lockChatDeepAvatar3dRoomDocked()
+  assert.equal(readChatDeepAvatar3dPose('boy').docked, true)
+  assert.equal(readChatDeepAvatar3dPose('girl').docked, true)
+
+  writeChatDeepAvatarDockMode('bar')
+  assert.equal(enterChatDeepAvatar3dRoom(), true)
+  assert.equal(readChatDeepAvatar3dEnabled(), true)
+  assert.equal(readChatDeepAvatarDockMode(), 'stage')
+  assert.equal(readChatDeepAvatar3dPose('boy').docked, true)
+  assert.equal(exitChatDeepAvatar3dRoom(), false)
+  assert.equal(readChatDeepAvatar3dEnabled(), false)
+  assert.equal(readChatDeepAvatarDockMode(), 'bar')
+  assert.equal(toggleChatDeepAvatar3dRoom(false), true)
+  assert.equal(toggleChatDeepAvatar3dRoom(true), false)
 }
+
+assert.equal(
+  pickChatDeepAvatar3dRoomAgent({ x: -0.9, z: 0.35 }, [
+    { solo: 'boy', x: -0.9, z: 0.35 },
+    { solo: 'girl', x: 1.0, z: 0.85 },
+  ]),
+  'boy',
+)
+assert.equal(
+  pickChatDeepAvatar3dRoomAgent({ x: 0, z: 0 }, [
+    { solo: 'boy', x: -0.9, z: 0.35 },
+    { solo: 'girl', x: 1.0, z: 0.85 },
+  ]),
+  null,
+  'far floor hit does not pick a companion',
+)
 
 const cloud = normalizeChatDeepAvatarCloudPrefs({
   character: 'boy',
@@ -157,7 +200,7 @@ assert.match(overlaySrc, /GLTFLoader/, 'overlay can load deep.glb when present')
 assert.match(overlaySrc, /AnimationMixer/, 'mood → clip mixer')
 assert.match(overlaySrc, /resolveChatDeepAvatar3dClipName/, 'clip resolve wired')
 assert.match(overlaySrc, /chatDeepAvatar3dBehavior|setBehavior|ambient/, 'ambient idle AI wired')
-assert.match(overlaySrc, /stepChatDeepAvatar3dWalk|preferInteract/, 'wander + Both interact')
+assert.match(overlaySrc, /stepRoomWalk|preferInteract/, 'in-room walk + Both interact')
 assert.match(overlaySrc, /buildStubFigure|CapsuleGeometry|SphereGeometry/, 'procedural stub mesh')
 assert.match(overlaySrc, /ChatDeepAvatar3DGate|useChatDeepAvatar3dEnabled/, 'toggle gate + hook')
 assert.match(overlaySrc, /chatDeepAvatar3dSolosToMount/, 'Both solos → shared scene helper')
@@ -165,10 +208,28 @@ assert.match(overlaySrc, /data-shared-office|shared office/, 'shared office fram
 assert.match(overlaySrc, /ACESFilmicToneMapping/, 'luxury office uses ACES tone mapping')
 assert.match(overlaySrc, /practical/, 'runtime lamp practical light wired')
 assert.match(overlaySrc, /HemisphereLight/, 'runtime hemi fill')
-assert.match(overlaySrc, /shouldSnapChatDeepAvatar3dHome|writeChatDeepAvatar3dPose/, 'snap + persist')
+assert.match(libSrc, /writeChatDeepAvatar3dPose/, 'pose persist')
+assert.match(overlaySrc, /data-room-mode|is-office-frame/, 'room mode anchors office frame')
+assert.match(
+  overlaySrc,
+  /pickChatDeepAvatar3dRoomAgent|setRoomPos|projectFloor/,
+  'in-room rearrange via floor raycast',
+)
+assert.match(overlaySrc, /exitChatDeepAvatar3dRoom/, 'tap room (no drag) exits room mode')
+assert.match(overlaySrc, /lockChatDeepAvatar3dRoomDocked/, 'room mode forces docked poses')
 assert.match(overlaySrc, /isChatDeepAvatar3dPointerBlocked|DRAG_THRESHOLD/, 'mic/scroll safe drag')
 assert.match(overlaySrc, /prefers-reduced-motion|usePrefersReducedMotion/, 'reduced-motion gate')
-assert.match(overlaySrc, /createPortal|\.ds-chat/, 'portals onto .ds-chat for page-wide drag')
+assert.match(overlaySrc, /createPortal|\.ds-chat/, 'portals onto .ds-chat for absolute place')
+assert.doesNotMatch(
+  overlaySrc,
+  /ensureUndocked|is-free|drag to undock/,
+  'no free-float bubble / undock path',
+)
+assert.doesNotMatch(
+  overlaySrc,
+  /stepChatDeepAvatar3dWalk/,
+  'no page-wander of the WebGL frame',
+)
 // Regression: portal canvas is created only after surfaceEl — mountScene must
 // re-run when surfaceEl appears or WebGL never attaches (invisible 3D).
 assert.match(
@@ -179,10 +240,12 @@ assert.match(
 assert.match(overlaySrc, /if\s*\(\s*!surfaceEl\s*\)\s*return/, 'skip mount until portal surface ready')
 assert.doesNotMatch(overlaySrc, /[Ll]ive2[Dd]|Cubism/, 'no Live2D / Cubism in 3d overlay')
 assert.doesNotMatch(libSrc, /[Ll]ive2[Dd]|Cubism/, 'no Live2D in 3d lib')
+assert.match(libSrc, /enterChatDeepAvatar3dRoom|exitChatDeepAvatar3dRoom|toggleChatDeepAvatar3dRoom/, 'room enter/exit helpers')
 
 assert.match(threadSrc, /ChatDeepAvatar3DGate/, 'thread mounts 3d gate')
 assert.match(threadSrc, /useChatDeepAvatar3dEnabled|companion3d/, 'thread reads 3d toggle')
 assert.match(threadSrc, /layoutRef|is-3d-companion|hideGifFor3d/, 'layout hosts overlay + hides GIF')
+assert.match(threadSrc, /toggleChatDeepAvatar3dRoom/, 'avatar click toggles 3D room enter/exit')
 assert.match(
   threadSrc,
   /ChatDeepAvatar3DGate[\s\S]*?enabled=\{companion3d\}[\s\S]*?character=\{avatarCharacter\}/,
@@ -191,8 +254,8 @@ assert.match(
 assert.match(settingsSrc, /useChatDeepAvatar3dEnabled|3D companion/, 'Inbox Companion has 3D toggle')
 assert.match(
   settingsSrc,
-  /setCompanion3d\(!companion3d\)/,
-  'Inbox 3D companion toggle flips enable pref',
+  /enterChatDeepAvatar3dRoom|exitChatDeepAvatar3dRoom/,
+  'Inbox 3D companion toggle uses room enter/exit',
 )
 
 // Gate mounts ONE overlay; Both puts boy+girl inside the shared office scene.
@@ -223,13 +286,13 @@ assert.match(
 )
 assert.match(
   overlaySrc,
-  /if\s*\(\s*b\s*\)\s*b\.resize\(HANDLE_SIZE_PX,\s*HANDLE_SIZE_PX\)/,
-  'undock always resizes renderer (env may still be loaded)',
+  /handle\.classList\.add\('is-office-frame'\)/,
+  'room viewport always uses office frame class',
 )
 assert.doesNotMatch(
   overlaySrc,
-  /if\s*\(\s*b\s*&&\s*!b\.env\s*\)\s*b\.resize\(HANDLE_SIZE_PX/,
-  'undock resize must not skip when env is present',
+  /pose\.x\s*\*\s*lr\.width|pose\.y\s*\*\s*lr\.height/,
+  'must not place frame from free-float pose x/y',
 )
 assert.match(
   overlaySrc,

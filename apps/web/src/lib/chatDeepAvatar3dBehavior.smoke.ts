@@ -142,7 +142,11 @@ assert.equal(readChatDeepAvatar3dPartnerRoomPose('girl'), null)
 
 assert.match(overlaySrc, /chatDeepAvatar3dMoodOverridesAmbient/, 'overlay gates ambient on mood')
 assert.match(overlaySrc, /pickChatDeepAvatar3dBehavior|setBehavior/, 'overlay runs ambient AI')
-assert.match(overlaySrc, /stepChatDeepAvatar3dWalk/, 'overlay wanders on .ds-chat when undocked')
+assert.doesNotMatch(
+  overlaySrc,
+  /stepChatDeepAvatar3dWalk/,
+  'overlay must not page-wander the frame (room-anchored)',
+)
 assert.match(overlaySrc, /stepRoomWalk|setRoomSnap|is-office-frame/, 'office frame ambient uses room snaps')
 assert.match(overlaySrc, /chatDeepAvatar3dEnvSrc|CHAT_DEEP_AVATAR_3D_ENV/, 'overlay loads office env')
 assert.match(overlaySrc, /CHAT_DEEP_AVATAR_3D_ENV_PROPS|prop-/, 'overlay layers Meshy props')

@@ -1,8 +1,9 @@
 /**
- * `#/chat` 3D companion — toggle, pose persist, GLB paths, mood→clip map.
+ * `#/chat` 3D companion — toggle, room enter/exit, GLB paths, mood→clip map.
  * Runtime: imperative three.js overlay (Harbor pattern). Not a 2D puppet SDK.
  * Higgsfield sheet/bust → `public/chat-avatar/{boy,girl}/deep.glb` (SW-ignored).
  * Both mode loads boy + girl into **one** shared office scene (single canvas).
+ * Room mode anchors the office to the stage avatar frame — no free-float bubble.
  */
 import {
   CHAT_DEEP_AVATAR_DIR,
@@ -11,6 +12,7 @@ import {
   chatDeepAvatarPrimarySolo,
   isChatDeepAvatarBothMode,
   normalizeChatDeepAvatarCharacter,
+  writeChatDeepAvatarDockMode,
   type ChatDeepAvatarCharacterId,
   type ChatDeepAvatarMood,
   type ChatDeepAvatarSoloId,
@@ -21,14 +23,17 @@ import { CHAT_DEEP_AVATAR_PREFS_CHANGED_EVENT } from './chatDeepAvatarPersona'
 export const CHAT_DEEP_AVATAR_3D_KEY = 'yue-deepseek-chat-avatar-3d-v1'
 export const CHAT_DEEP_AVATAR_3D_EVENT = 'yue-deepseek-chat-avatar-3d'
 
-/** Per-solo free-float pose (screen-normalized within `.ds-chat`). */
+/**
+ * Legacy per-solo screen pose map. Room mode always keeps `docked: true` and
+ * anchors the canvas to the avatar frame; x/y are retained for storage compat.
+ */
 export const CHAT_DEEP_AVATAR_3D_POSE_KEY = 'yue-deepseek-chat-avatar-3d-pose-v1'
 export const CHAT_DEEP_AVATAR_3D_POSE_EVENT = 'yue-deepseek-chat-avatar-3d-pose'
 
-/** Soft snap radius (CSS px) from dock origin center → home dock. */
+/** Soft snap radius (CSS px) — legacy free-float home snap (unused in room mode). */
 export const CHAT_DEEP_AVATAR_3D_SNAP_PX = 72
 
-/** Ignore tiny pointer jitter before treating as a drag (scroll/mic safe). */
+/** Ignore tiny pointer jitter before treating as an in-room rearrange drag. */
 export const CHAT_DEEP_AVATAR_3D_DRAG_THRESHOLD_PX = 8
 
 /**
@@ -37,12 +42,15 @@ export const CHAT_DEEP_AVATAR_3D_DRAG_THRESHOLD_PX = 8
  */
 export const CHAT_DEEP_AVATAR_3D_DUO_OFFSET_PX = 40
 
+/** Max distance (room metres XZ) to pick a companion for in-room rearrange. */
+export const CHAT_DEEP_AVATAR_3D_ROOM_PICK_DIST = 0.55
+
 export type ChatDeepAvatar3dPose = {
-  /** 0–1 horizontal center within layout. */
+  /** 0–1 horizontal center within layout (legacy; ignored while docked). */
   x: number
-  /** 0–1 vertical center within layout. */
+  /** 0–1 vertical center within layout (legacy; ignored while docked). */
   y: number
-  /** When true, overlay follows bar/stage dock origin (home). */
+  /** Room mode always docks the office frame to the avatar stage/bar origin. */
   docked: boolean
 }
 
@@ -118,6 +126,60 @@ export function writeChatDeepAvatar3dEnabled(enabled: boolean) {
     window.dispatchEvent(new CustomEvent(CHAT_DEEP_AVATAR_PREFS_CHANGED_EVENT))
   }
   return next
+}
+
+/** Force every solo pose to stay docked (room frame never free-floats). */
+export function lockChatDeepAvatar3dRoomDocked() {
+  for (const solo of CHAT_DEEP_AVATAR_SOLOS) {
+    writeChatDeepAvatar3dPose(solo, { docked: true })
+  }
+}
+
+/**
+ * Enter 3D room mode: enable companion 3D, stage the avatar column, lock docked.
+ * Avatar click and Inbox “3D companion” both route through this.
+ */
+export function enterChatDeepAvatar3dRoom() {
+  writeChatDeepAvatar3dEnabled(true)
+  writeChatDeepAvatarDockMode('stage')
+  lockChatDeepAvatar3dRoomDocked()
+  return true
+}
+
+/**
+ * Exit 3D room mode: GIF companion returns to the composer bar portrait.
+ * Avatar click again (or Inbox 3D off) uses this.
+ */
+export function exitChatDeepAvatar3dRoom() {
+  writeChatDeepAvatar3dEnabled(false)
+  writeChatDeepAvatarDockMode('bar')
+  return false
+}
+
+/** Toggle room mode — avatar click enter/exit. */
+export function toggleChatDeepAvatar3dRoom(currentlyOn = readChatDeepAvatar3dEnabled()) {
+  return currentlyOn ? exitChatDeepAvatar3dRoom() : enterChatDeepAvatar3dRoom()
+}
+
+/**
+ * Pick the nearest companion to a floor hit for in-room rearrange.
+ * Returns null when nothing is close enough.
+ */
+export function pickChatDeepAvatar3dRoomAgent(
+  hit: { x: number; z: number },
+  agents: ReadonlyArray<{ solo: ChatDeepAvatarSoloId; x: number; z: number }>,
+  maxDist = CHAT_DEEP_AVATAR_3D_ROOM_PICK_DIST,
+): ChatDeepAvatarSoloId | null {
+  let best: ChatDeepAvatarSoloId | null = null
+  let bestDist = maxDist
+  for (const a of agents) {
+    const d = Math.hypot(a.x - hit.x, a.z - hit.z)
+    if (d <= bestDist) {
+      bestDist = d
+      best = a.solo
+    }
+  }
+  return best
 }
 
 export function readChatDeepAvatar3dPoseMap(): ChatDeepAvatar3dPoseMap {

@@ -36,6 +36,10 @@ import {
   useChatDeepAvatarTrait,
 } from '../aui/ChatDeepAvatar'
 import { useChatDeepAvatar3dEnabled } from '../aui/ChatDeepAvatar3D'
+import {
+  enterChatDeepAvatar3dRoom,
+  exitChatDeepAvatar3dRoom,
+} from '../../../lib/chatDeepAvatar3d'
 import { CheckIcon, CloseIcon, PencilIcon, SettingsIcon } from './InboxIcons'
 
 type CoverPos =
@@ -84,7 +88,7 @@ export function InboxSettingsMenu() {
   const [trait, setTrait] = useChatDeepAvatarTrait()
   const [notes, setNotes] = useChatDeepAvatarNotes()
   const [soundOn, setSoundOn] = useChatDeepAvatarSoundEnabled()
-  const [companion3d, setCompanion3d] = useChatDeepAvatar3dEnabled()
+  const [companion3d] = useChatDeepAvatar3dEnabled()
   const [coverPos, setCoverPos] = useState<CoverPos | null>(null)
   const [companionOpen, setCompanionOpen] = useState(() =>
     readChatFlag(CHAT_INBOX_COMPANION_OPEN_KEY, true),
@@ -503,8 +507,10 @@ export function InboxSettingsMenu() {
                       role="menuitemcheckbox"
                       aria-checked={companion3d}
                       className={`inbox-settings-companion-item inbox-settings-3d${companion3d ? ' is-active' : ''}`}
-                      title="Placeholder 3D companion — drag anywhere; GIF stays the fallback"
-                      onClick={() => setCompanion3d(!companion3d)}
+                      title="3D room — avatar click also enters/exits; drag companions inside the office"
+                      onClick={() =>
+                        companion3d ? exitChatDeepAvatar3dRoom() : enterChatDeepAvatar3dRoom()
+                      }
                     >
                       3D companion {companion3d ? 'on' : 'off'}
                     </button>

@@ -352,7 +352,7 @@
   opacity: 0.55;
 }
 
-/* Floating 3D companion handle — portaled onto `.ds-chat`; pointer-events only on the character. */
+/* 3D room viewport — portaled onto `.ds-chat`, always anchored to the avatar dock. */
 .aui-deep-avatar-3d-handle {
   position: absolute;
   /* Above workspace (z9) / review panes; below celebrate FX (130) + intro (140). */
@@ -363,7 +363,7 @@
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
-  border-radius: 50%;
+  border-radius: 0.85rem;
   outline: none;
 }
 
@@ -372,7 +372,7 @@
   z-index: 55;
 }
 
-/* Docked + office env — canvas fills the avatar frame (stage or bar portrait). */
+/* Office room frame — fills the stage (or bar) avatar origin; never a free bubble. */
 .aui-deep-avatar-3d-handle.is-office-frame {
   border-radius: 0.85rem;
   overflow: hidden;
@@ -398,7 +398,7 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  border-radius: 50%;
+  border-radius: inherit;
 }
 
 .aui-layout.is-3d-companion {
