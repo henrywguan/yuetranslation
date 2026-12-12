@@ -6,12 +6,13 @@ import { env, openaiConfigured } from './env.js'
 import { openaiClient } from './openaiClient.js'
 import {
   DEEPSEEK_CHAT_HISTORY_LIMIT,
-  DEEPSEEK_CHAT_MAX_TOKENS,
   DEEPSEEK_CHAT_MAX_TOOL_ROUNDS,
   deepseekChatLlmExtras,
+  deepseekChatMaxTokens,
   deepseekChatModel,
   deepseekChatUsesThinking,
   recentDeepseekChatMessages,
+  type DeepseekChatLlmExtrasOpts,
   type DeepseekChatMessage,
   type DeepseekChatStreamEvent,
 } from './deepseekChat.js'
@@ -22,6 +23,8 @@ export { DEEPSEEK_CHAT_MAX_TOOL_ROUNDS }
 
 export type DeepseekChatAgentOptions = {
   thinkingEnabled?: boolean
+  thinkingAuto?: boolean
+  chatMode?: 'agent' | 'ask' | 'plan'
   prompt: DeepseekChatPromptContext
   signal?: AbortSignal
 }
@@ -39,14 +42,24 @@ type AssistantToolMessage = {
   tool_calls?: ToolCall[]
 }
 
-function chatBaseParams(thinkingEnabled: boolean) {
+function chatBaseParams(opts: DeepseekChatLlmExtrasOpts) {
+  const thinkingEnabled = opts.thinkingEnabled !== false
   const thinking = deepseekChatUsesThinking() && thinkingEnabled
+  const extrasOpts: DeepseekChatLlmExtrasOpts = { ...opts, thinkingEnabled }
   return {
     model: deepseekChatModel(),
     ...(thinking ? {} : { temperature: 0.7 as const }),
-    max_tokens: DEEPSEEK_CHAT_MAX_TOKENS,
-    ...deepseekChatLlmExtras(thinkingEnabled),
+    max_tokens: deepseekChatMaxTokens(extrasOpts),
+    ...deepseekChatLlmExtras(extrasOpts),
   }
+}
+
+function lastUserMessageText(messages: DeepseekChatMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m?.role === 'user') return m.content
+  }
+  return ''
 }
 
 function seedMessages(messages: DeepseekChatMessage[], prompt: DeepseekChatPromptContext) {
@@ -70,6 +83,18 @@ export async function* streamDeepseekChatAgent(
   if (!client) throw new Error('Chat model is not configured.')
 
   const thinkingEnabled = opts.thinkingEnabled !== false
+  const chatMode =
+    opts.chatMode === 'ask' || opts.chatMode === 'plan'
+      ? opts.chatMode
+      : opts.prompt.chatMode === 'ask' || opts.prompt.chatMode === 'plan'
+        ? opts.prompt.chatMode
+        : 'agent'
+  const llmExtrasOpts: DeepseekChatLlmExtrasOpts = {
+    thinkingEnabled,
+    thinkingAuto: opts.thinkingAuto === true,
+    chatMode,
+    userText: lastUserMessageText(messages),
+  }
   const useTools =
     deepseekChatUsesThinking() || /deepseek/i.test(`${env.openaiBaseUrl} ${deepseekChatModel()}`)
 
@@ -89,7 +114,7 @@ export async function* streamDeepseekChatAgent(
 
     const completion = await client.chat.completions.create(
       {
-        ...chatBaseParams(thinkingEnabled),
+        ...chatBaseParams(llmExtrasOpts),
         stream: false,
         messages: msgs as never,
         ...(useTools ? { tools: DEEPSEEK_CHAT_TOOLS, tool_choice: 'auto' as const } : {}),
@@ -157,7 +182,7 @@ export async function* streamDeepseekChatAgent(
   // Cap exceeded — one final answer without tools.
   const stream = (await client.chat.completions.create(
     {
-      ...chatBaseParams(thinkingEnabled),
+      ...chatBaseParams(llmExtrasOpts),
       stream: true,
       messages: msgs as never,
     } as never,

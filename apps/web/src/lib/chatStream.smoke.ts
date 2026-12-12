@@ -78,6 +78,8 @@ assert.match(chat, /appendSanitizedStreamText/, 'Classic chat avoids O(n²) full
 assert.match(chat, /syncStreamBuffersToThread/, 'Classic chat patches React once per paint')
 
 const apiChat = readFileSync(join(root, '../../../../apps/api/src/deepseekChat.ts'), 'utf8')
-assert.match(apiChat, /DEEPSEEK_CHAT_MAX_TOKENS\s*=\s*16_384/, 'API max_tokens raised for long DeepThink')
+assert.match(apiChat, /DEEPSEEK_CHAT_MAX_TOKENS\s*=\s*32_768/, 'API max_tokens raised for long DeepThink')
+assert.match(apiChat, /DEEPSEEK_CHAT_MAX_TOKENS_MAX\s*=\s*65_536/, 'max effort gets 64K headroom')
+assert.match(apiChat, /resolveDeepseekChatReasoningEffort/, 'effort ladder beyond hard-coded high')
 
 console.log('chatStream.smoke: ok')
