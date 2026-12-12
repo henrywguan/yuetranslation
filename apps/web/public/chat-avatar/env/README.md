@@ -1,8 +1,9 @@
 # Chat 3D companion — office / house environment
 
-Runtime diorama for Inbox → Companion → **3D companion**. The avatar frame
-(small undocked or big docked) is **one** shared office. Companion **Both** puts
-boy + girl inside that same room — never a second env per character.
+Runtime diorama for `#/chat` **3D room mode** (avatar click or Inbox → Companion →
+**3D companion**). The stage avatar frame is the room viewport — always anchored,
+never a free-float bubble. Companion **Both** puts boy + girl inside that same
+room — never a second env per character.
 
 | File | Role |
 | --- | --- |

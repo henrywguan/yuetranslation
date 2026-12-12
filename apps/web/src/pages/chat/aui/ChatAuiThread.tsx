@@ -46,7 +46,14 @@ import {
   ChatDeepAvatar3DGate,
   useChatDeepAvatar3dEnabled,
 } from './ChatDeepAvatar3D'
-import { isChatDeepAvatarBothMode } from '../../../lib/chatDeepAvatarCharacter'
+import {
+  lockChatDeepAvatar3dRoomDocked,
+  toggleChatDeepAvatar3dRoom,
+} from '../../../lib/chatDeepAvatar3d'
+import {
+  isChatDeepAvatarBothMode,
+  writeChatDeepAvatarDockMode,
+} from '../../../lib/chatDeepAvatarCharacter'
 import type { DeepseekChatPluginKeyId } from '../../../lib/api'
 import {
   applyMentionInsert,
@@ -1187,7 +1194,7 @@ function ComposerChrome({
             type="button"
             className="aui-composer-portrait"
             onClick={onToggleDock}
-            aria-label="Show large companion"
+            aria-label="Enter 3D companion room"
           >
             <span
               className={`aui-avatar-dock-frame${isChatDeepAvatarBothMode(avatarCharacter) ? ' is-both' : ''}${dimPortrait ? ' is-fx-dimmed' : ''}${hideGifFor3d ? ' is-3d-active' : ''}`}
@@ -1386,13 +1393,20 @@ export function ChatAuiThread() {
     continueLastAssistant,
     continueAvailable,
   } = useChatAuiSession()
-  const [dock, setDock] = useChatDeepAvatarDock()
+  const [dock] = useChatDeepAvatarDock()
   const [avatarCharacter] = useChatDeepAvatarCharacter()
   const [celebrateMode] = useChatDeepAvatarCelebrateMode()
   const [companion3d] = useChatDeepAvatar3dEnabled()
   const [companion3dLive, setCompanion3dLive] = useState(false)
   const dockRef = useRef<HTMLElement | null>(null)
   const layoutRef = useRef<HTMLDivElement | null>(null)
+
+  // Cloud sync / Inbox can enable 3D without a click — keep stage + docked room.
+  useEffect(() => {
+    if (!companion3d) return
+    if (dock !== 'stage') writeChatDeepAvatarDockMode('stage')
+    lockChatDeepAvatar3dRoomDocked()
+  }, [companion3d, dock])
   const {
     mood: portraitMood,
     outroMood: portraitOutroMood,
@@ -1417,7 +1431,8 @@ export function ChatAuiThread() {
   const onToggleDock = () => {
     // Prefer ignore while fullscreen celebrate owns the screen.
     if (celebrateFx) return
-    setDock(dock === 'bar' ? 'stage' : 'bar')
+    // Avatar click enters AND exits 3D room mode (stage + office / GIF bar).
+    toggleChatDeepAvatar3dRoom(companion3d)
   }
 
   return (
@@ -1431,7 +1446,7 @@ export function ChatAuiThread() {
             type="button"
             className="aui-avatar-stage-toggle"
             onClick={onToggleDock}
-            aria-label="Dock companion to composer"
+            aria-label="Leave 3D companion room"
           >
             <ComposerStatusCluster placement="stage" />
             <span

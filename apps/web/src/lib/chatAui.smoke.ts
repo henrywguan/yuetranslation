@@ -557,8 +557,8 @@ assert.match(thread, /aui-avatar-stage/, 'stage panel uses aui-avatar-stage (not
 assert.match(thread, /size="stage"/, 'stage dock mounts size=stage avatar')
 assert.match(
   thread,
-  /Show large companion|Dock companion to composer/,
-  'portrait toggle aria-labels for bar↔stage',
+  /Enter 3D companion room|Leave 3D companion room/,
+  'portrait toggle aria-labels for 3D room enter/exit',
 )
 assert.match(
   thread,

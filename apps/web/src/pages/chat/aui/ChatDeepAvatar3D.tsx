@@ -1,8 +1,9 @@
 /**
  * `#/chat` 3D companion — one three.js canvas + shared office env.
  * Boy / Girl / Both all live in the **same** room (talk, eat, walk…). Both
- * never spawns a second office. Small undocked handle or big docked frame =
- * one diorama. Celebrate / pair fullscreen stay on the 2D GIF path.
+ * never spawns a second office. The office frame stays anchored to the avatar
+ * stage — no free-float bubble. Drag rearranges companions inside the room.
+ * Celebrate / pair fullscreen stay on the 2D GIF path.
  */
 import {
   useEffect,
@@ -19,30 +20,28 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {
   CHAT_DEEP_AVATAR_3D_DRAG_THRESHOLD_PX,
   CHAT_DEEP_AVATAR_3D_EVENT,
-  CHAT_DEEP_AVATAR_3D_POSE_EVENT,
   chatDeepAvatar3dSolosToMount,
   chatDeepAvatar3dStubTint,
   chatDeepAvatarGlbSrc,
+  enterChatDeepAvatar3dRoom,
+  exitChatDeepAvatar3dRoom,
   isChatDeepAvatar3dPointerBlocked,
+  lockChatDeepAvatar3dRoomDocked,
+  pickChatDeepAvatar3dRoomAgent,
   readChatDeepAvatar3dEnabled,
   readChatDeepAvatar3dPose,
   resolveChatDeepAvatar3dClipName,
-  shouldSnapChatDeepAvatar3dHome,
   writeChatDeepAvatar3dEnabled,
-  writeChatDeepAvatar3dPose,
-  type ChatDeepAvatar3dPose,
 } from '../../../lib/chatDeepAvatar3d'
 import {
   chatDeepAvatar3dMoodOverridesAmbient,
   chatDeepAvatar3dRoomCompanionsNear,
   pickChatDeepAvatar3dBehavior,
   pickChatDeepAvatar3dDwellMs,
-  pickChatDeepAvatar3dWanderTarget,
   publishChatDeepAvatar3dLivePose,
   publishChatDeepAvatar3dLiveRoomPose,
   readChatDeepAvatar3dPartnerRoomPose,
   resolveChatDeepAvatar3dBehaviorClipName,
-  stepChatDeepAvatar3dWalk,
   type ChatDeepAvatar3dBehavior,
 } from '../../../lib/chatDeepAvatar3dBehavior'
 import {
@@ -67,6 +66,11 @@ const HANDLE_SIZE_PX = 112
 /** Stage / bar dock diorama fills the avatar frame (office + character(s)). */
 const FRAME_MIN_PX = 160
 const DPR_CAP = 1.5
+/** Floor plane for in-room rearrange raycasts (y = 0). */
+const ROOM_FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+const ROOM_HIT = new THREE.Vector3()
+const ROOM_NDC = new THREE.Vector2()
+const ROOM_RAYCASTER = new THREE.Raycaster()
 
 function usePrefersReducedMotion(): boolean {
   const [reduce, setReduce] = useState(false)
@@ -169,11 +173,14 @@ type SceneBundle = {
   setMood: (solo: ChatDeepAvatarSoloId, mood: ChatDeepAvatarMood) => void
   setBehavior: (solo: ChatDeepAvatarSoloId, behavior: ChatDeepAvatar3dBehavior) => void
   setRoomSnap: (solo: ChatDeepAvatarSoloId, snap: ChatDeepAvatar3dEnvSnapId) => void
+  setRoomPos: (solo: ChatDeepAvatarSoloId, x: number, z: number, yaw?: number) => void
   stepRoomWalk: (
     solo: ChatDeepAvatarSoloId,
     target: { x: number; z: number },
     dt: number,
   ) => { arrived: boolean }
+  /** Raycast pointer → floor XZ in room metres (null when miss / no camera). */
+  projectFloor: (clientX: number, clientY: number, el: HTMLElement) => { x: number; z: number } | null
   resize: (w: number, h: number) => void
   dispose: () => void
 }
@@ -483,6 +490,11 @@ async function mountScene(
       const s = CHAT_DEEP_AVATAR_3D_ENV_SNAPS[snap]
       applyRoomPos(a, s.x, s.z, s.yaw)
     },
+    setRoomPos: (solo, x, z, yaw) => {
+      const a = agents.get(solo)
+      if (!a) return
+      applyRoomPos(a, x, z, yaw ?? a.roomPos.yaw)
+    },
     stepRoomWalk: (solo, target, dt) => {
       const a = agents.get(solo)
       if (!a) return { arrived: true }
@@ -503,6 +515,18 @@ async function mountScene(
       applyRoomPos(a, nx, nz, yaw)
       a.root.userData.ambientFacing = true
       return { arrived: false }
+    },
+    projectFloor: (clientX, clientY, el) => {
+      const rect = el.getBoundingClientRect()
+      if (rect.width < 4 || rect.height < 4) return null
+      ROOM_NDC.set(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -(((clientY - rect.top) / rect.height) * 2 - 1),
+      )
+      ROOM_RAYCASTER.setFromCamera(ROOM_NDC, camera)
+      const hit = ROOM_RAYCASTER.ray.intersectPlane(ROOM_FLOOR, ROOM_HIT)
+      if (!hit) return null
+      return clampChatDeepAvatar3dEnvPos(hit.x, hit.z)
     },
     resize: (w, h) => {
       const ww = Math.max(FRAME_MIN_PX, Math.floor(w))
@@ -562,17 +586,18 @@ type OverlayProps = {
   /** Solos that share this one canvas / office (Both → boy+girl). */
   solos: readonly ChatDeepAvatarSoloId[]
   mood: ChatDeepAvatarMood
-  /** Bar / stage dock origin — home snap + follow when docked. */
+  /** Bar / stage dock origin — room viewport home. */
   dockRef: RefObject<HTMLElement | null>
-  /** Fallback layout; surface prefers `.ds-chat` so drag covers inbox/workspace. */
+  /** Fallback layout; surface prefers `.ds-chat` for absolute placement. */
   layoutRef: RefObject<HTMLElement | null>
   /** When WebGL mounts successfully. */
   onActiveChange?: (active: boolean) => void
 }
 
 /**
- * One floating office frame for the companion pick. Parent mounts only when
- * Companion → 3D is on and reduced-motion is off. Pointer events live on the handle.
+ * Anchored office frame for the companion pick. Parent mounts only when
+ * Companion → 3D / room mode is on and reduced-motion is off.
+ * Drag moves models inside the room — never undocks the canvas.
  */
 export function ChatDeepAvatar3DOverlay({
   solos,
@@ -589,16 +614,15 @@ export function ChatDeepAvatar3DOverlay({
   const charId: ChatDeepAvatarCharacterId = duo ? 'both' : primary
   const name = useChatDeepAvatarDisplayName(charId)
   const solosKey = solos.join(',')
-  const [pose, setPose] = useState<ChatDeepAvatar3dPose>(() => readChatDeepAvatar3dPose(primary))
   const [webglOk, setWebglOk] = useState(true)
   const [dragging, setDragging] = useState(false)
   const [surfaceEl, setSurfaceEl] = useState<HTMLElement | null>(null)
+  const rearrangingSoloRef = useRef<ChatDeepAvatarSoloId | null>(null)
   const dragRef = useRef<{
     pointerId: number
     startX: number
     startY: number
-    originX: number
-    originY: number
+    solo: ChatDeepAvatarSoloId | null
     moved: boolean
   } | null>(null)
 
@@ -608,26 +632,10 @@ export function ChatDeepAvatar3DOverlay({
     return (layout.closest('.ds-chat') as HTMLElement | null) || layout
   }
 
-  /** Frame pose follows primary; Both keeps docked flag synced across solos. */
-  const writeFramePose = (next: Partial<ChatDeepAvatar3dPose>) => {
-    const saved = writeChatDeepAvatar3dPose(primary, next)
-    if (duo && next.docked != null) {
-      for (const solo of solos) {
-        if (solo !== primary) writeChatDeepAvatar3dPose(solo, { docked: next.docked })
-      }
-    }
-    return saved
-  }
-
   useEffect(() => {
-    const sync = () => setPose(readChatDeepAvatar3dPose(primary))
-    window.addEventListener(CHAT_DEEP_AVATAR_3D_POSE_EVENT, sync)
-    return () => window.removeEventListener(CHAT_DEEP_AVATAR_3D_POSE_EVENT, sync)
-  }, [primary])
-
-  useEffect(() => {
-    setPose(readChatDeepAvatar3dPose(primary))
-  }, [primary, solosKey])
+    // Room mode never free-floats — heal any legacy undocked poses.
+    lockChatDeepAvatar3dRoomDocked()
+  }, [solosKey])
 
   useLayoutEffect(() => {
     const sync = () => setSurfaceEl(resolveSurface())
@@ -680,7 +688,7 @@ export function ChatDeepAvatar3DOverlay({
     }
   }, [mood, moodOverride])
 
-  // Ambient idle AI: shared office snaps when env loads; else page wander of the frame.
+  // Ambient idle AI: companions walk / sit inside the anchored office.
   useEffect(() => {
     if (moodOverride || dragging) return
     let cancelled = false
@@ -701,25 +709,6 @@ export function ChatDeepAvatar3DOverlay({
         dwellUntil: 0,
         nextPickAt: performance.now() + 600 + Math.random() * 900 + (solo === 'girl' ? 400 : 0),
       })
-    }
-    let screenTarget: { x: number; y: number } | null = null
-    let screenPersistAt = 0
-    let screenBehavior: ChatDeepAvatar3dBehavior = 'idle'
-    let screenDwellUntil = 0
-    let screenNextPickAt = performance.now() + 800
-
-    const ensureUndocked = (cur: ChatDeepAvatar3dPose): ChatDeepAvatar3dPose => {
-      if (!cur.docked) return cur
-      const surface = resolveSurface()
-      const handle = handleRef.current
-      if (!surface || !handle) return { ...cur, docked: false }
-      const lr = surface.getBoundingClientRect()
-      const hr = handle.getBoundingClientRect()
-      const x = Math.min(1, Math.max(0, (hr.left + hr.width / 2 - lr.left) / lr.width))
-      const y = Math.min(1, Math.max(0, (hr.top + hr.height / 2 - lr.top) / lr.height))
-      const next = writeFramePose({ x, y, docked: false })
-      setPose(next)
-      return next
     }
 
     const applyBehaviorClip = (solo: ChatDeepAvatarSoloId, next: ChatDeepAvatar3dBehavior) => {
@@ -784,41 +773,23 @@ export function ChatDeepAvatar3DOverlay({
       state.nextPickAt = now + 40_000
     }
 
-    const pickNextScreen = (now: number, pos: { x: number; y: number }) => {
-      const next = pickChatDeepAvatar3dBehavior(Math.random)
-      if (next === 'walk') {
-        screenTarget = pickChatDeepAvatar3dWanderTarget()
-        screenDwellUntil = 0
-        screenBehavior = 'walk'
-        for (const solo of solos) applyBehaviorClip(solo, 'walk')
-      } else {
-        screenTarget = null
-        screenDwellUntil = now + pickChatDeepAvatar3dDwellMs(next)
-        screenBehavior = next
-        for (const solo of solos) applyBehaviorClip(solo, next)
-      }
-      screenNextPickAt = now + 40_000
-      void pos
-    }
-
     const tick = (now: number) => {
       if (cancelled) return
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       const b = bundleRef.current
-      const handle = handleRef.current
-      const surface = resolveSurface()
-      if (!b || !handle || !surface) {
+      if (!b) {
         raf = requestAnimationFrame(tick)
         return
       }
 
-      const inOffice = Boolean(b.env)
-      let pos = readChatDeepAvatar3dPose(primary)
-      publishChatDeepAvatar3dLivePose(primary, { x: pos.x, y: pos.y })
+      const pose = readChatDeepAvatar3dPose(primary)
+      publishChatDeepAvatar3dLivePose(primary, { x: pose.x, y: pose.y })
 
-      if (inOffice) {
+      // Stay in-room only — no page-wander of the WebGL frame.
+      if (b.env) {
         for (const solo of solos) {
+          if (rearrangingSoloRef.current === solo) continue
           const agent = b.agents.get(solo)
           const state = ai.get(solo)
           if (!agent || !state) continue
@@ -847,37 +818,14 @@ export function ChatDeepAvatar3DOverlay({
           }
         }
       } else {
-        // Env-less fallback: wander the shared frame on the page.
-        if (
-          now >= screenNextPickAt ||
-          (screenBehavior !== 'walk' && screenDwellUntil > 0 && now >= screenDwellUntil)
-        ) {
-          pos = ensureUndocked(pos)
-          pickNextScreen(now, pos)
-        }
-        if (screenBehavior === 'walk' && screenTarget) {
-          pos = ensureUndocked(pos)
-          const stepped = stepChatDeepAvatar3dWalk({ x: pos.x, y: pos.y }, screenTarget, dt)
-          const lr = surface.getBoundingClientRect()
-          handle.style.left = `${stepped.x * lr.width}px`
-          handle.style.top = `${stepped.y * lr.height}px`
-          publishChatDeepAvatar3dLivePose(primary, { x: stepped.x, y: stepped.y })
-          if (stepped.arrived) {
-            const saved = writeFramePose({
-              x: stepped.x,
-              y: stepped.y,
-              docked: false,
-            })
-            setPose(saved)
-            screenTarget = null
-            screenBehavior = 'idle'
-            screenDwellUntil = now + pickChatDeepAvatar3dDwellMs('idle')
-            screenNextPickAt = screenDwellUntil
-            for (const solo of solos) applyBehaviorClip(solo, 'idle')
-          } else if (now >= screenPersistAt) {
-            screenPersistAt = now + 1200
-            writeFramePose({ x: stepped.x, y: stepped.y, docked: false })
-          }
+        // Env-less: keep agents idle in the anchored frame (no screen wander).
+        for (const solo of solos) {
+          const agent = b.agents.get(solo)
+          if (!agent) continue
+          publishChatDeepAvatar3dLiveRoomPose(solo, {
+            x: agent.roomPos.x,
+            z: agent.roomPos.z,
+          })
         }
       }
 
@@ -902,7 +850,7 @@ export function ChatDeepAvatar3DOverlay({
     }
   }, [solosKey, moodOverride, dragging, duo, primary])
 
-  // Follow dock origin while docked; fill the avatar frame when the office env is loaded.
+  // Always follow dock origin; fill the avatar frame (office viewport).
   // Both: ONE full-width office (never half-width dual frames).
   useLayoutEffect(() => {
     const surface = resolveSurface() || surfaceEl
@@ -915,36 +863,18 @@ export function ChatDeepAvatar3DOverlay({
       if (lr.width < 8 || lr.height < 8) return
       const b = bundleRef.current
       const dock = dockRef.current
+      if (!dock) return
 
-      if (pose.docked && dock && b?.env) {
-        const dr = dock.getBoundingClientRect()
-        const w = Math.max(FRAME_MIN_PX, Math.floor(dr.width))
-        const h = Math.max(FRAME_MIN_PX, Math.floor(dr.height))
-        handle.style.width = `${w}px`
-        handle.style.height = `${h}px`
-        handle.style.left = `${dr.left + dr.width / 2 - lr.left}px`
-        handle.style.top = `${dr.top + dr.height / 2 - lr.top}px`
-        handle.classList.add('is-office-frame')
-        b.resize(w, h)
-        return
-      }
-
-      handle.classList.remove('is-office-frame')
-      handle.style.width = `${HANDLE_SIZE_PX}px`
-      handle.style.height = `${HANDLE_SIZE_PX}px`
-      // Always resize on undock — env may still be loaded from the office frame.
-      if (b) b.resize(HANDLE_SIZE_PX, HANDLE_SIZE_PX)
-
-      if (pose.docked && dock) {
-        const dr = dock.getBoundingClientRect()
-        const cx = dr.left + dr.width / 2 - lr.left
-        const cy = dr.top + dr.height * 0.42 - lr.top
-        handle.style.left = `${cx}px`
-        handle.style.top = `${cy}px`
-        return
-      }
-      handle.style.left = `${pose.x * lr.width}px`
-      handle.style.top = `${pose.y * lr.height}px`
+      const dr = dock.getBoundingClientRect()
+      const w = Math.max(FRAME_MIN_PX, Math.floor(dr.width))
+      const h = Math.max(FRAME_MIN_PX, Math.floor(dr.height))
+      handle.style.width = `${w}px`
+      handle.style.height = `${h}px`
+      handle.style.left = `${dr.left + dr.width / 2 - lr.left}px`
+      handle.style.top = `${dr.top + dr.height / 2 - lr.top}px`
+      handle.classList.add('is-office-frame')
+      handle.classList.add('is-docked')
+      if (b) b.resize(w, h)
     }
 
     place()
@@ -960,86 +890,87 @@ export function ChatDeepAvatar3DOverlay({
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [pose, dockRef, layoutRef, dragging, surfaceEl, webglOk])
+  }, [dockRef, layoutRef, surfaceEl, webglOk])
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     if (isChatDeepAvatar3dPointerBlocked(e.target)) return
     e.preventDefault()
     e.stopPropagation()
-    const surface = resolveSurface()
     const handle = handleRef.current
-    if (!surface || !handle) return
-    const lr = surface.getBoundingClientRect()
-    const hr = handle.getBoundingClientRect()
-    const cx = (hr.left + hr.width / 2 - lr.left) / lr.width
-    const cy = (hr.top + hr.height / 2 - lr.top) / lr.height
+    const b = bundleRef.current
+    if (!handle || !b) return
+
+    let solo: ChatDeepAvatarSoloId | null = null
+    const floor = b.projectFloor(e.clientX, e.clientY, handle)
+    if (floor) {
+      const agents = [...b.agents.values()].map((a) => ({
+        solo: a.solo,
+        x: a.roomPos.x,
+        z: a.roomPos.z,
+      }))
+      solo = pickChatDeepAvatar3dRoomAgent(floor, agents)
+    }
+    // Solo room: allow rearrange of the only companion from anywhere in-frame.
+    if (!solo && solos.length === 1) solo = solos[0] ?? null
+
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      originX: cx,
-      originY: cy,
+      solo,
       moved: false,
     }
+    rearrangingSoloRef.current = solo
     handle.setPointerCapture(e.pointerId)
-    setDragging(true)
+    // Don't pause ambient until a real rearrange drag starts.
+    setDragging(false)
   }
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
-    const surface = resolveSurface()
     const handle = handleRef.current
-    if (!drag || drag.pointerId !== e.pointerId || !surface || !handle) return
+    const b = bundleRef.current
+    if (!drag || drag.pointerId !== e.pointerId || !handle || !b || !drag.solo) return
     const dx = e.clientX - drag.startX
     const dy = e.clientY - drag.startY
     if (!drag.moved) {
       if (dx * dx + dy * dy < CHAT_DEEP_AVATAR_3D_DRAG_THRESHOLD_PX ** 2) return
       drag.moved = true
+      setDragging(true)
+      b.setBehavior(drag.solo, 'idle')
     }
     e.preventDefault()
     e.stopPropagation()
-    const lr = surface.getBoundingClientRect()
-    const nx = Math.min(1, Math.max(0, drag.originX + dx / lr.width))
-    const ny = Math.min(1, Math.max(0, drag.originY + dy / lr.height))
-    handle.style.left = `${nx * lr.width}px`
-    handle.style.top = `${ny * lr.height}px`
+    const floor = b.projectFloor(e.clientX, e.clientY, handle)
+    if (!floor) return
+    const agent = b.agents.get(drag.solo)
+    const yaw = agent
+      ? Math.atan2(floor.x - agent.roomPos.x, floor.z - agent.roomPos.z) || agent.roomPos.yaw
+      : 0
+    b.setRoomPos(drag.solo, floor.x, floor.z, yaw)
+    publishChatDeepAvatar3dLiveRoomPose(drag.solo, { x: floor.x, z: floor.z })
   }
 
   const finishDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
-    const surface = resolveSurface()
     const handle = handleRef.current
     if (!drag || drag.pointerId !== e.pointerId) return
+    const moved = drag.moved
     dragRef.current = null
+    rearrangingSoloRef.current = null
     setDragging(false)
     try {
       handle?.releasePointerCapture(e.pointerId)
     } catch {
       /* already released */
     }
-    if (!surface || !handle || !drag.moved) return
-
-    const lr = surface.getBoundingClientRect()
-    const hr = handle.getBoundingClientRect()
-    const cx = hr.left + hr.width / 2 - lr.left
-    const cy = hr.top + hr.height / 2 - lr.top
-    const dock = dockRef.current
-    let next: ChatDeepAvatar3dPose = {
-      x: Math.min(1, Math.max(0, cx / lr.width)),
-      y: Math.min(1, Math.max(0, cy / lr.height)),
-      docked: false,
+    // Tap (no rearrange) on the room / avatar space exits 3D room mode.
+    if (!moved) {
+      exitChatDeepAvatar3dRoom()
+      return
     }
-    if (dock) {
-      const dr = dock.getBoundingClientRect()
-      const dcx = dr.left + dr.width / 2 - lr.left
-      const dcy = dr.top + dr.height * 0.42 - lr.top
-      if (shouldSnapChatDeepAvatar3dHome(cx, cy, dcx, dcy)) {
-        next = { x: dcx / lr.width, y: dcy / lr.height, docked: true }
-      }
-    }
-    const saved = writeFramePose(next)
-    setPose(saved)
+    // Leave companion where dropped; ambient AI resumes after effect remount.
   }
 
   if (!webglOk || !surfaceEl) return null
@@ -1052,16 +983,17 @@ export function ChatDeepAvatar3DOverlay({
   return createPortal(
     <div
       ref={handleRef}
-      className={`aui-deep-avatar-3d-handle${dragging ? ' is-dragging' : ''}${pose.docked ? ' is-docked' : ' is-free'}`}
+      className={`aui-deep-avatar-3d-handle is-docked is-office-frame${dragging ? ' is-dragging' : ''}`}
       data-character={charId}
       data-mood={mood}
-      data-docked={pose.docked ? '1' : '0'}
+      data-docked="1"
       data-duo={duo ? '1' : '0'}
       data-shared-office="1"
+      data-room-mode="1"
       style={style}
       role="img"
-      aria-label={`${name} 3D companion — shared office in the avatar frame; drag to undock`}
-      title="Shared office in the avatar frame · drag to undock · drop near dock to snap home"
+      aria-label={`${name} 3D room — drag companions to rearrange inside the office`}
+      title="3D room · drag companions to rearrange · click the avatar to leave"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finishDrag}
@@ -1077,6 +1009,9 @@ export function ChatDeepAvatar3DOverlay({
     surfaceEl,
   )
 }
+
+/** Re-export room enter/exit for Inbox + avatar click wiring. */
+export { enterChatDeepAvatar3dRoom, exitChatDeepAvatar3dRoom }
 
 type GateProps = {
   enabled: boolean

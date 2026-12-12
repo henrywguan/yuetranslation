@@ -56,16 +56,18 @@ Plan→Build / Overseer settle latches `handoff` (pair clip in Both; solo stems 
 
 **Do not** put character-bible `deep-sheet.png` (or other multi‑MB generation sources) in `public/chat-avatar/`. VitePWA `injectManifest` precaches `*.png` and rejects files over 2 MiB (broke prod after #796). Keep sheets outside the web public tree; `vite.config.ts` also glob-ignores `**/chat-avatar/**/deep-sheet.png` as a belt-and-suspenders guard. Intro `*.mp4` / `intro-poster.*` and companion `*.glb` are similarly excluded from the SW precache — runtime-fetch only.
 
-### 3D companion (`deep.glb` + office env)
+### 3D companion (`deep.glb` + office room)
 
-Inbox settings → Companion → **3D companion** toggles three.js characters (`ChatDeepAvatar3D`). Default remains GIF moods. With 3D on:
+**Enter / exit:** click the companion avatar (composer portrait or stage) to enter **3D room mode** (stage column + shared office). Click again (tap the room without dragging) to exit to the GIF bar. Inbox → Companion → **3D companion** mirrors the same enter/exit. Default remains GIF moods.
+
+With room mode on:
 
 - Runtime meshes: `{boy,girl}/deep.glb` (Higgsfield Meshy image→3D from bust refs; SW-excluded). Procedural stub if a GLB fails to load.
-- **Office / house frame:** `env/office-env.glb` (Higgsfield 3D Jutsu — walls, floor, carpet, windows, desk, sofa, plant…). When docked, the **avatar frame** becomes this diorama; characters sit at the desk, snack, nap, and walk room paths.
+- **Office / house frame:** `env/office-env.glb` (Higgsfield 3D Jutsu — walls, floor, carpet, windows, desk, sofa, plant…). The **avatar stage becomes the room viewport**; the canvas stays anchored — no free-float bubble over chat.
 - Mood play-bus → `AnimationMixer` clip names (`Idle` / `Sit` / `Wave` / `Think` / `Bow` / `Nod` / `Fist` + ambient `Walk` / `Interact` / `Study` / `Work` / `Eat` / `DeskNap`). Missing clip → idle bob; celebrate / pair fullscreen stay on the 2D GIF path.
-- **Ambient idle AI:** when play-bus mood is resting and the companion is docked with the office env, they stay in-frame and cycle desk / snack / walk snaps. Undocked (dragged out) still wanders on `.ds-chat`. Speak / wave / celebrate (etc.) still override briefly.
-- **Both + 3D:** two independent draggable GLBs (boy + girl), default docked on the composer / stage; each can chill in the office or collaborate when near. Poses persist per solo.
-- Drag anywhere over `#/chat` to undock; soft-snap home to the bar/stage dock restores the office frame
+- **Ambient idle AI:** when play-bus mood is resting, companions stay in-frame and cycle desk / snack / walk snaps inside the office. Speak / wave / celebrate (etc.) still override briefly.
+- **Both + 3D:** boy + girl share **one** office scene; they can collaborate when near.
+- **Rearrange:** drag a companion inside the room to reposition them on the floor. Drag does not undock the canvas or remove them to a tray.
 - `prefers-reduced-motion` and WebGL failure fall back to GIF; mic / composer controls stay interactive (handle-only pointer events)
 - Stays on three.js GLB / procedural mesh (no Live2D / Cubism; no Azure VO for the avatar)
 
