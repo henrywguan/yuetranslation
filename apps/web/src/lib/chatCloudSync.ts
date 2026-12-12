@@ -450,8 +450,8 @@ export function startChatCloudProjectSync() {
   })
 }
 
-/** Test helper — reset module latches between smokes. */
-export function resetChatCloudSyncForTests() {
+/** Stop cloud project auto-sync listeners, interval, and pending debounces (e.g. sign-out). */
+export function stopChatCloudProjectSync() {
   if (listenersStarted && typeof window !== 'undefined') {
     window.removeEventListener(CHAT_INBOX_CHANGED_EVENT, onInboxChangedSchedule)
     window.removeEventListener(CHAT_THREADS_CHANGED_EVENT, onThreadsChangedSchedule)
@@ -463,7 +463,6 @@ export function resetChatCloudSyncForTests() {
   hydrateStarted = false
   listenersStarted = false
   autoSyncStarted = false
-  pushing.clear()
   for (const t of pushTimers.values()) {
     if (typeof window !== 'undefined') window.clearTimeout(t)
   }
@@ -472,6 +471,12 @@ export function resetChatCloudSyncForTests() {
     window.clearInterval(autoSyncInterval)
   }
   autoSyncInterval = null
+}
+
+/** Test helper — reset module latches between smokes. */
+export function resetChatCloudSyncForTests() {
+  stopChatCloudProjectSync()
+  pushing.clear()
 }
 
 /** Convenience — upsert a single remote thread into disk without full rewrite races. */

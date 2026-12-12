@@ -232,10 +232,15 @@ async function loadMermaid(): Promise<MermaidApi | null> {
       }
       resolve(api)
     }
+    const fail = (el: HTMLScriptElement) => {
+      mermaidLoader = null
+      el.remove()
+      resolve(null)
+    }
     if (existing) {
       if (window.mermaid) boot()
       else existing.addEventListener('load', boot, { once: true })
-      existing.addEventListener('error', () => resolve(null), { once: true })
+      existing.addEventListener('error', () => fail(existing), { once: true })
       return
     }
     const script = document.createElement('script')
@@ -246,7 +251,7 @@ async function loadMermaid(): Promise<MermaidApi | null> {
     script.async = true
     script.dataset.yueMermaid = '1'
     script.onload = () => boot()
-    script.onerror = () => resolve(null)
+    script.onerror = () => fail(script)
     document.head.appendChild(script)
   })
   return mermaidLoader

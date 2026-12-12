@@ -149,5 +149,13 @@ const mdSrc = readFileSync(join(here, 'renderChatMarkdown.tsx'), 'utf8')
 assert.match(mdSrc, /script\.integrity\s*=\s*MERMAID_SCRIPT_INTEGRITY/, 'sets script.integrity')
 assert.match(mdSrc, /script\.crossOrigin\s*=\s*'anonymous'/, 'sets crossOrigin=anonymous for SRI')
 assert.match(mdSrc, /securityLevel:\s*'strict'/, 'keeps Mermaid securityLevel strict')
+assert.match(mdSrc, /mermaidLoader\s*=\s*null/, 'clears cached Mermaid loader promise on CDN error')
+
+const pdfSrc = readFileSync(join(here, 'pdfDocTranslate.ts'), 'utf8')
+assert.equal(
+  (pdfSrc.match(/getDocument\(\{\s*data,\s*isEvalSupported:\s*false\s*\}\)/g) ?? []).length,
+  2,
+  'pdfDocTranslate passes isEvalSupported: false on both getDocument calls',
+)
 
 console.log('csp.smoke: ok')

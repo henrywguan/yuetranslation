@@ -1,4 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+import { stopChatCloudProjectSync } from './chatCloudSync'
 import { hashPath, navigate } from './useHashRoute'
 
 let supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || ''
@@ -253,6 +254,7 @@ export async function signUp(email: string, password: string) {
 
 export async function signOut() {
   cachedAccessToken = null
+  stopChatCloudProjectSync()
   const sb = getSupabaseClient()
   if (!sb) return
   await sb.auth.signOut()
