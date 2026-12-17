@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import type { Request } from 'express'
 import { clientIp } from './guestRateLimit.js'
 import { getAdmin } from './supabase.js'
@@ -175,8 +175,4 @@ export async function resolveGuestIdentity(req: Request): Promise<ResolvedGuestI
 export function resetGuestIdentityMemoryForTests() {
   memNetwork.clear()
   memDevice.clear()
-}
-
-export function newGuestDeviceIdForTests(): string {
-  return randomUUID()
 }

@@ -27,7 +27,6 @@ import {
   CHAT_THREADS_CHANGED_EVENT,
   pruneChatThreads,
   readChatThreads,
-  upsertChatThread,
   writeChatThreads,
   type ChatThread,
 } from './chatHistory'
@@ -471,15 +470,4 @@ export function stopChatCloudProjectSync() {
     window.clearInterval(autoSyncInterval)
   }
   autoSyncInterval = null
-}
-
-/** Test helper — reset module latches between smokes. */
-export function resetChatCloudSyncForTests() {
-  stopChatCloudProjectSync()
-  pushing.clear()
-}
-
-/** Convenience — upsert a single remote thread into disk without full rewrite races. */
-export function upsertHydratedThread(thread: ChatThread) {
-  upsertChatThread(thread)
 }

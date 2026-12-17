@@ -57,8 +57,3 @@ export function paintChaoToneDataUrl(
   }
   return url
 }
-
-/** Clear paint cache (tests / theme swaps). */
-export function clearChaoTonePaintCache() {
-  dataUrlCache.clear()
-}

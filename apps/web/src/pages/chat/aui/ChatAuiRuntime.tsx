@@ -2884,7 +2884,6 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       visibleThreads,
       workspaceBuildConsentHighlight,
       workspaceBuildConsentOpen,
-      workspaceFocusTab,
       workspaceOpen,
     ],
   )
