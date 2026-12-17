@@ -65,12 +65,14 @@ const FRESHNESS = [
 
 const SKILLS_TOOLS_CORE = [
   'Available tools this turn (call them when they match):',
+  '- Model identity: get_chat_model — the active #/chat model id for this process.',
   '- Clock/calendar: get_date, get_now, calendar_math.',
   '- Math/units: calc, convert_units.',
   '- Weather: get_weather (Open-Meteo).',
   '- Web page: fetch_url (public https only).',
   '- Companion avatar: avatar_list, avatar_play, avatar_react (list / demo / soft mood — no billing).',
   '- JyutTranslate: jyut_plan_limits, jyut_phrase_lookup (en↔yue offline only), jyut_learn_hint.',
+  'You may emit several independent function tool calls in one step. This harness runs them in order so Workspace, sandbox, and Project state stay consistent.',
 ]
 
 const SKILLS_TOOLS = [
@@ -90,9 +92,10 @@ const SKILLS_TOOLS_READONLY = [
 ].join('\n')
 
 const SKILLS_WEB = [
-  'Web tools this turn (server-side; the host runs them):',
-  '- deepseek_web_search — search the live web (with DeepThink on, deep thinking search).',
-  '- deepseek_read_url — read links the user pasted.',
+  'Web tools this turn (server-side; the host runs them — do not reimplement them as client tools):',
+  '- deepseek_web_search — search the live web (with DeepThink on, deep thinking search: server actions search, open_page, and find_in_page).',
+  '- Image search uses that same deepseek_web_search tool when the user message includes images (kinds image_search and deep_image_search). That looks up existing images; it does not draw a new picture.',
+  '- deepseek_read_url — read links the user pasted. With DeepThink and deepseek_web_search both declared, the server folds pasted-link reading into deep thinking search.',
   'Prefer web tools for news, prices, and facts that may have changed after your cutoff.',
   'Critical: when the user needs live/web info, CALL deepseek_web_search (or deepseek_read_url) in this turn.',
   'Never end the turn with only "I\'ll search…" / "Let me search…" / "I\'ll look into…" / "I\'ll check…" / "Running the searches now" — that leaves the user with an empty promise.',
@@ -211,6 +214,21 @@ export function formatTemporalBlock(ctx: DeepseekChatPromptContext = {}): string
 /** Static base string kept for smoke / docs that import DEEPSEEK_CHAT_SYSTEM. */
 export const DEEPSEEK_CHAT_SYSTEM_BASE = BASE
 
+/**
+ * Identity line for the model actually serving this process.
+ * `modelId` must be the resolved chat id (`YUE_CHAT_MODEL`, else DeepSeek default / `OPENAI_MODEL`).
+ */
+export function formatChatModelIdentityBlock(modelId: string): string {
+  const id = String(modelId || '').trim() || 'unconfigured'
+  return [
+    `Active model id: ${id}.`,
+    'This is the model serving this JyutTranslate #/chat turn (YUE_CHAT_MODEL when set, otherwise the server default for this process).',
+    'When the user asks what model you are, which model is running, or to name the model, answer with this exact id.',
+    'If you are unsure, call get_chat_model and quote its model field exactly.',
+    'Keep this id even when it differs from a name you remember from training.',
+  ].join(' ')
+}
+
 /** Compact plan snapshot embedded when tools are unavailable (Search path). */
 export function formatPlanSnapshot(): string {
   return [
@@ -231,6 +249,7 @@ export function buildDeepseekChatSystem(ctx: DeepseekChatPromptContext = {}): st
   const readOnly = chatMode === 'ask' || chatMode === 'plan'
   const parts = [
     BASE,
+    formatChatModelIdentityBlock(env.chatModel),
     FRESHNESS,
     formatTemporalBlock(ctx),
     readOnly ? SKILLS_TOOLS_READONLY : SKILLS_TOOLS,

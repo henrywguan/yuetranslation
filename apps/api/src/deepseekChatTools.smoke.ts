@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { env } from './env.js'
 import {
+  chatModelIdentityPayload,
   convertUnits,
   DEEPSEEK_CHAT_TOOLS,
   DEEPSEEK_CHAT_WORKSPACE_TOOLS,
@@ -11,7 +13,22 @@ import {
 import { CHAT_IMAGE_TIMEOUT_MS } from './deepseekChatImage.js'
 import { createWorkspaceStore } from './deepseekChatWorkspace.js'
 
+assert.ok(DEEPSEEK_CHAT_TOOLS.some((t) => t.function.name === 'get_chat_model'))
 assert.ok(DEEPSEEK_CHAT_TOOLS.some((t) => t.function.name === 'get_date'))
+assert.deepEqual(chatModelIdentityPayload('deepseek-flash'), {
+  model: 'deepseek-flash',
+  surface: '#/chat',
+})
+assert.deepEqual(chatModelIdentityPayload('  deepseek-v4-pro  '), {
+  model: 'deepseek-v4-pro',
+  surface: '#/chat',
+})
+assert.equal(chatModelIdentityPayload('   ').model, 'unconfigured')
+assert.doesNotMatch(
+  DEEPSEEK_CHAT_TOOLS.find((t) => t.function.name === 'get_chat_model')?.function.description || '',
+  /Active model id: deepseek-flash/,
+  'Tool schema must not bake a stale model id',
+)
 assert.ok(DEEPSEEK_CHAT_TOOLS.some((t) => t.function.name === 'jyut_plan_limits'))
 assert.ok(DEEPSEEK_CHAT_TOOLS.some((t) => t.function.name === 'fetch_url'))
 assert.ok(DEEPSEEK_CHAT_WORKSPACE_TOOLS.some((t) => t.function.name === 'workspace_list'))
@@ -26,6 +43,15 @@ assert.throws(() => safeCalc('2+'))
 assert.ok(Math.abs(convertUnits(32, 'f', 'c')) < 1e-9)
 assert.ok(Math.abs(convertUnits(1, 'km', 'm') - 1000) < 1e-9)
 assert.throws(() => convertUnits(1, 'km', 'kg'))
+
+const identity = JSON.parse(await executeDeepseekChatTool('get_chat_model', '{}', {})) as {
+  model: string
+  surface: string
+}
+assert.equal(identity.model, env.chatModel)
+assert.equal(identity.surface, '#/chat')
+assert.ok(identity.model.length > 0)
+assert.notEqual(identity.model, 'unconfigured')
 
 const fixed = new Date('2026-11-05T20:00:00.000Z')
 const dateJson = await executeDeepseekChatTool('get_date', '{}', {

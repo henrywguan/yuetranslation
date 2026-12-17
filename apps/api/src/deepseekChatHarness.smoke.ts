@@ -22,6 +22,19 @@ assert.ok(DEEPSEEK_CHAT_WEB_TOOLS.some((t) => t.type === 'deepseek_read_url'))
 const noSearch = buildDeepseekChatToolList(false)
 assert.ok(noSearch.length >= 5, 'Client function tools always present')
 assert.ok(
+  noSearch.some((t) => (t as { function?: { name?: string } }).function?.name === 'get_chat_model'),
+  'Agent tool list includes get_chat_model',
+)
+const askIdentity = buildDeepseekChatToolList(false, [], false, false, false, 'ask')
+assert.ok(
+  askIdentity.some((t) => (t as { function?: { name?: string } }).function?.name === 'get_chat_model'),
+  'Ask keeps get_chat_model',
+)
+assert.ok(
+  !noSearch.some((t) => /computer|browser_use|cua/i.test(String((t as { type?: string }).type || ''))),
+  'Harness does not declare Computer Use or browser-use server tools',
+)
+assert.ok(
   !noSearch.some((t) => (t as { type?: string }).type === 'deepseek_web_search'),
   'Search off must not declare web tools',
 )
