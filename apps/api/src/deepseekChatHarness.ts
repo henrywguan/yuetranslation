@@ -25,6 +25,7 @@ import {
   sourcesFromInlineCitations,
 } from './deepseekChatCitations.js'
 import { buildDeepseekChatSystem, type DeepseekChatPromptContext } from './deepseekChatPrompt.js'
+import { agentBrowserPluginRequested, createAgentBrowserTurn } from './deepseekChatAgentBrowser.js'
 import { buildPluginTools } from './deepseekChatMcp.js'
 import {
   createProjectStore,
@@ -716,6 +717,12 @@ export async function* streamDeepseekChatHarness(
     at?: number
   }> = []
 
+  // One browser VM for this turn when Agent mode and the plugin toggle are both on.
+  const agentBrowser =
+    chatMode === 'agent' && agentBrowserPluginRequested(opts.plugins)
+      ? createAgentBrowserTurn()
+      : undefined
+  try {
   if (continueReply) {
     const last = messages[messages.length - 1]
     if (!last || last.role !== 'assistant' || !last.content.trim()) {
@@ -725,7 +732,13 @@ export async function* streamDeepseekChatHarness(
 
   const msgs: WireMsg[] = seedWireMessages(
     messages,
-    { ...opts.prompt, harnessEnabled, sandboxSessionId, chatMode },
+    {
+      ...opts.prompt,
+      harnessEnabled,
+      sandboxSessionId,
+      chatMode,
+      agentBrowserEnabled: Boolean(agentBrowser),
+    },
     searchEnabled,
     opts.fileIds,
     continueReply,
@@ -976,6 +989,7 @@ export async function* streamDeepseekChatHarness(
             workspace: workspaceStore,
             project: projectStore,
             userId: opts.userId,
+            agentBrowser,
             sandboxSessionId,
             onImage: (image) => {
               pendingImages.push(image)
@@ -1228,6 +1242,9 @@ export async function* streamDeepseekChatHarness(
 
   // Cap: every round ended in tool_calls — still surface what landed.
   yield* yieldEmptyFinalRecovery()
+  } finally {
+    await agentBrowser?.close()
+  }
 }
 
 export async function generateDeepseekChatHarnessReply(

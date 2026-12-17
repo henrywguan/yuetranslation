@@ -10,6 +10,7 @@
  * OAuth MCP hosts (Higgsfield / Adobe) need a Bearer token in env until we ship
  * per-user OAuth in #/chat. Paste a token from your MCP client session or API gateway.
  */
+import { AGENT_BROWSER_PLUGIN_ID, AGENT_BROWSER_TOOLS } from './deepseekChatAgentBrowser.js'
 import { env } from './env.js'
 import { chatImageConfiguredWith, chatImageProviderLabel } from './deepseekChatImage.js'
 import type { ChatPluginCredentials } from './deepseekChatPluginKeys.js'
@@ -219,6 +220,19 @@ export function listChatPlugins(creds?: ChatPluginCredentials): ChatPluginInfo[]
       category: 'generation',
       auth: 'bearer',
       status: imageOk ? 'ready' : 'needs_token',
+    },
+    {
+      id: AGENT_BROWSER_PLUGIN_ID,
+      name: 'Agent browser',
+      description:
+        'Opt-in headless browser for Agent mode (Vercel Sandbox). open, snapshot, click, and screenshot, then the VM stops. Off by default. Cheap lookups stay on web search.',
+      kind: 'builtin',
+      defaultEnabled: false,
+      configured: true,
+      toolCount: AGENT_BROWSER_TOOLS.length,
+      category: 'general',
+      auth: 'none',
+      status: 'ready',
     },
   ]
 
@@ -433,6 +447,11 @@ export async function buildPluginTools(
 
   if (enabled.has('image') && chatImageConfiguredWith(creds)) {
     tools.push(IMAGE_TOOL)
+  }
+
+  // Explicit plugin toggle only. Undefined plugins stay on default-enabled builtins (image).
+  if (enabled.has(AGENT_BROWSER_PLUGIN_ID)) {
+    tools.push(...AGENT_BROWSER_TOOLS)
   }
 
   for (const plugin of catalog) {

@@ -93,6 +93,26 @@ export function chatImageProviderLabel(creds?: ChatPluginCredentials): 'gemini' 
   return 'none'
 }
 
+/** Host screenshot / other bytes on the same short-lived image route the thread already renders. */
+export function hostChatImageBytes(input: {
+  bytes: Buffer
+  mime?: string
+  prompt?: string
+}): GeneratedChatImage {
+  pruneStore()
+  const id = randomUUID()
+  const row: GeneratedChatImage = {
+    id,
+    prompt: String(input.prompt || 'Browser screenshot').slice(0, 200),
+    mime: input.mime || 'image/png',
+    url: publicImagePath(id),
+    createdAt: Date.now(),
+    bytes: input.bytes,
+  }
+  STORE.set(id, row)
+  return row
+}
+
 export function getGeneratedChatImage(id: string): GeneratedChatImage | null {
   pruneStore()
   const row = STORE.get(id)

@@ -224,4 +224,27 @@ assert.equal(forceSearch.thinkingEnabled, false)
 assert.equal(forceSearch.searchEnabled, true)
 assert.equal(forceSearch.searchAuto, false)
 
+const browserOff = buildDeepseekChatSystem({ now: fixed, mode: 'tools', chatMode: 'agent' })
+assert.doesNotMatch(browserOff, /Agent browser plugin is ON/, 'Browser prompt stays off by default')
+const browserOn = buildDeepseekChatSystem({
+  now: fixed,
+  mode: 'tools',
+  chatMode: 'agent',
+  agentBrowserEnabled: true,
+  searchEnabled: true,
+})
+assert.match(browserOn, /agent_browser_open/)
+assert.match(browserOn, /deepseek_web_search/)
+assert.match(browserOn, /No stealth/)
+assert.doesNotMatch(
+  buildDeepseekChatSystem({
+    now: fixed,
+    mode: 'tools',
+    chatMode: 'ask',
+    agentBrowserEnabled: true,
+  }),
+  /Agent browser plugin is ON/,
+  'Ask mode does not advertise the browser plugin',
+)
+
 console.log('deepseekChatPrompt.smoke: ok')

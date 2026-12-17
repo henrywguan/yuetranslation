@@ -120,6 +120,16 @@ const FALLBACK_PLUGINS = [
     status: 'needs_token' as const,
   },
   {
+    id: 'agent-browser',
+    name: 'Agent browser',
+    description: 'Opt-in headless browser. Off until you turn it on in Agent mode.',
+    kind: 'builtin' as const,
+    configured: true,
+    category: 'general' as const,
+    status: 'ready' as const,
+    defaultEnabled: false,
+  },
+  {
     id: 'mcp:higgsfield',
     name: 'Higgsfield',
     description: 'Image / video MCP',
