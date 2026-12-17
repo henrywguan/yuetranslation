@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { env } from './env.js'
 import {
   buildDeepseekChatSystem,
+  formatChatModelIdentityBlock,
   formatTemporalBlock,
   resolveChatCapabilities,
   shouldAutoEnableSearch,
@@ -28,9 +30,23 @@ const system = buildDeepseekChatSystem({
 })
 assert.match(system, /Current datetime/)
 assert.match(system, /get_date/)
+assert.match(system, /get_chat_model/)
 assert.match(system, /jyut_plan_limits/)
 assert.match(system, /Freshness/)
 assert.match(system, /family/)
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+assert.match(formatChatModelIdentityBlock('deepseek-flash'), /Active model id: deepseek-flash\./)
+assert.match(formatChatModelIdentityBlock('  custom-from-YUE_CHAT_MODEL  '), /Active model id: custom-from-YUE_CHAT_MODEL\./)
+assert.match(formatChatModelIdentityBlock('deepseek-v4-pro'), /Active model id: deepseek-v4-pro\./)
+assert.equal(formatChatModelIdentityBlock('   ').includes('unconfigured'), true)
+assert.match(system, new RegExp(`Active model id: ${escapeRegExp(env.chatModel)}\\.`))
+assert.match(system, /get_chat_model/)
+assert.match(system, /runs them in order/)
+assert.doesNotMatch(DEEPSEEK_CHAT_SYSTEM_BASE, /Active model id:/, 'Static base stays free of a baked model name')
 
 const searchSystem = buildDeepseekChatSystem({ mode: 'search', now: fixed })
 assert.match(searchSystem, /Plan snapshot/, 'Legacy search-only mode still embeds plan snapshot')
@@ -38,6 +54,9 @@ assert.match(searchSystem, /get_date/, 'Unified prompt keeps client tools catalo
 
 const webOn = buildDeepseekChatSystem({ searchEnabled: true, now: fixed, mode: 'tools' })
 assert.match(webOn, /deepseek_web_search/)
+assert.match(webOn, /image_search/)
+assert.match(webOn, /open_page/)
+assert.match(webOn, /find_in_page/)
 assert.match(webOn, /jyut_plan_limits/)
 assert.match(webOn, /Never end the turn with only/, 'Web skills forbid I\'ll-search stopovers')
 assert.match(webOn, /look into/, 'Web skills forbid I\'ll-look-into stopovers')
@@ -79,6 +98,8 @@ const askMode = buildDeepseekChatSystem({
   now: fixed,
   mode: 'tools',
 })
+assert.match(askMode, /Active model id:/)
+assert.match(askMode, /get_chat_model/)
 assert.match(askMode, /Ask mode is ON/)
 assert.match(askMode, /read-only/)
 assert.doesNotMatch(askMode, /Project Overseer for JyutTranslate/, 'Ask skips Overseer spawn skills')

@@ -365,7 +365,28 @@ export const DEEPSEEK_CHAT_WORKSPACE_TOOLS: OpenAiTool[] = [
   },
 ]
 
+/** Payload for get_chat_model — pass the resolved chat model id, never a hardcoded name. */
+export function chatModelIdentityPayload(modelId: string): { model: string; surface: '#/chat' } {
+  const model = String(modelId || '').trim()
+  return {
+    model: model || 'unconfigured',
+    surface: '#/chat',
+  }
+}
+
 export const DEEPSEEK_CHAT_TOOLS: OpenAiTool[] = [
+  {
+    type: 'function',
+    function: {
+      name: 'get_chat_model',
+      description:
+        'Return the active #/chat model id for this API process. Call when the user asks what model you are or which model is running. Quote the returned model field exactly. The id follows YUE_CHAT_MODEL when set, otherwise the server default (deepseek-flash on DeepSeek hosts, else OPENAI_MODEL).',
+      parameters: {
+        type: 'object',
+        properties: {},
+      },
+    },
+  },
   {
     type: 'function',
     function: {
@@ -1155,6 +1176,8 @@ export async function executeDeepseekChatTool(
         ctx.onAvatar?.({ action: 'react', mood })
         return JSON.stringify({ ok: true, action: 'react', mood })
       }
+      case 'get_chat_model':
+        return JSON.stringify(chatModelIdentityPayload(env.chatModel))
       case 'get_date':
         return JSON.stringify({
           date: ymdInZone(now, timeZone),
