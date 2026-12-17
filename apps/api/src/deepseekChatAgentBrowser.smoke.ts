@@ -108,7 +108,13 @@ for (const blocked of [
 }
 assert.equal(isBlockedBrowserAddress('8.8.8.8'), false)
 assert.equal(isBlockedBrowserAddress('::ffff:127.0.0.1'), true)
+assert.equal(isBlockedBrowserAddress('fd00::1'), true)
+assert.equal(isBlockedBrowserAddress('2606:4700:4700::1111'), false)
+assert.equal(isBlockedBrowserAddress('fda.gov'), false, 'Hostname prefix is not an IPv6 address')
 assert.doesNotThrow(() => parsePublicAgentBrowserUrl('https://example.com/docs'))
+assert.doesNotThrow(() => parsePublicAgentBrowserUrl('https://fda.gov/'))
+assert.doesNotThrow(() => parsePublicAgentBrowserUrl('https://fcc.gov/news'))
+assert.throws(() => parsePublicAgentBrowserUrl('https://[fd00::1]/'), Error)
 
 type Fake = {
   runtime: AgentBrowserRuntime

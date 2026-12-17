@@ -12,7 +12,6 @@
 import { useSyncExternalStore } from 'react'
 import { isTtsPlaying } from './tts'
 import {
-  __resetChatDeepAvatarPlanBuildForTests,
   getChatDeepAvatarPlanBuildSettleEpoch,
   subscribeChatDeepAvatarPlanBuild,
 } from './chatDeepAvatarPlanBuild'
@@ -89,14 +88,6 @@ export function useChatDeepAvatarPlanBuildSettleEpoch(): number {
     getChatDeepAvatarPlanBuildSettleEpoch,
     () => 0,
   )
-}
-
-/** Test helper — reset bus between smoke runs. */
-export function __resetChatDeepAvatarSignalsForTests() {
-  state.listening = false
-  state.chatTtsPlaying = false
-  __resetChatDeepAvatarPlanBuildForTests()
-  emit()
 }
 
 export {
