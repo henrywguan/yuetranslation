@@ -40,6 +40,8 @@ export type DeepseekChatPromptContext = {
   searchEnabled?: boolean
   /** When true, workspace_* tools are available and durable file writes are preferred. */
   harnessEnabled?: boolean
+  /** Agent-mode plugin toggle for the headless Vercel browser sandbox. */
+  agentBrowserEnabled?: boolean
   /** Composer Agent / Ask / Plan — Ask & Plan strip mutating tools. */
   chatMode?: 'agent' | 'ask' | 'plan'
   /** Chat Inbox multi-agent role (Phase B local workers). */
@@ -100,6 +102,14 @@ const SKILLS_WEB = [
   'Critical: when the user needs live/web info, CALL deepseek_web_search (or deepseek_read_url) in this turn.',
   'Never end the turn with only "I\'ll search…" / "Let me search…" / "I\'ll look into…" / "I\'ll check…" / "Running the searches now" — that leaves the user with an empty promise.',
   'Put search intent in tool calls, not in a finished answer (or DeepThink-only plan) that never searched.',
+].join('\n')
+
+const SKILLS_AGENT_BROWSER = [
+  'Agent browser plugin is ON for this turn only (one Vercel Sandbox, closed when the turn ends).',
+  'Tools: agent_browser_open (public https only), agent_browser_snapshot, agent_browser_click (@eN refs from the latest snapshot), agent_browser_screenshot.',
+  'Prefer deepseek_web_search and deepseek_read_url for cheap lookups. Open the browser only when the user needs a live page, a click, or a screenshot.',
+  'No stealth, no Obscura, and no desktop computer-use. Private networks and localhost are blocked.',
+  'Screenshots are shown in the thread automatically — describe them; do not paste raw image bytes.',
 ].join('\n')
 
 const SKILLS_HARNESS = [
@@ -261,6 +271,7 @@ export function buildDeepseekChatSystem(ctx: DeepseekChatPromptContext = {}): st
   if (ctx.harnessEnabled) {
     parts.push(readOnly ? SKILLS_HARNESS_READONLY : SKILLS_HARNESS)
   }
+  if (!readOnly && ctx.agentBrowserEnabled) parts.push(SKILLS_AGENT_BROWSER)
   if (chatMode === 'ask') parts.push(SKILLS_ASK)
   if (chatMode === 'plan') parts.push(SKILLS_PLAN)
   // Overseer/worker skills only in Agent — Plan/Ask must not spawn workers via prompt.

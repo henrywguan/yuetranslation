@@ -8,6 +8,7 @@ import { env } from './env.js'
 import { resolveTimeZone, type DeepseekChatPromptContext } from './deepseekChatPrompt.js'
 import { randomUUID } from 'node:crypto'
 import { generateChatImage } from './deepseekChatImage.js'
+import { executeAgentBrowserTool, type AgentBrowserTurn } from './deepseekChatAgentBrowser.js'
 import { callMcpTool, extractImageUrlsFromMcpResult, parseMcpToolName } from './deepseekChatMcp.js'
 import type { ChatPluginCredentials } from './deepseekChatPluginKeys.js'
 import {
@@ -48,6 +49,8 @@ export type ChatToolContext = DeepseekChatPromptContext & {
   onAvatar?: (event: { action: 'list' | 'play' | 'react'; mood?: string }) => void
   /** Per-user BYOK secrets for image + MCP presets. */
   pluginCreds?: ChatPluginCredentials
+  /** Turn-scoped headless browser. Present only when the Agent browser plugin is on. */
+  agentBrowser?: AgentBrowserTurn
   /** Mutable thread workspace when Harness mode is on. */
   workspace?: ChatWorkspaceStore
   /** Fired after workspace_write so the harness can SSE the update. */
@@ -100,6 +103,7 @@ export function isMutatingChatTool(name: string): boolean {
   if (DEEPSEEK_CHAT_MUTATING_TOOL_NAMES.has(n)) return true
   // MCP generation plugins are mutating for Ask/Plan.
   if (n.startsWith('mcp__')) return true
+  if (n.startsWith('agent_browser_')) return true
   return false
 }
 
@@ -843,6 +847,8 @@ function parseDateInput(raw: string | undefined, timeZone: string, now: Date): D
 export function deepseekChatToolTimeoutMs(name: string): number {
   const n = String(name || '')
   if (n === 'generate_image') return 95_000
+  if (n === 'agent_browser_open') return 120_000
+  if (n.startsWith('agent_browser_')) return 60_000
   if (n.startsWith('mcp__')) return 60_000
   if (n === 'sandbox_exec' || n === 'github_open_pr') return 120_000
   if (n === 'fetch_url') return 20_000
@@ -1311,6 +1317,11 @@ export async function executeDeepseekChatTool(
           note: 'Include the markdown string in your assistant reply so the user sees the image.',
         })
       }
+      case 'agent_browser_open':
+      case 'agent_browser_snapshot':
+      case 'agent_browser_click':
+      case 'agent_browser_screenshot':
+        return executeAgentBrowserTool(name, args, ctx)
       default: {
         const mcp = parseMcpToolName(name)
         if (mcp) {

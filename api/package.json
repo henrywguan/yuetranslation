@@ -2,10 +2,12 @@
   "type": "module",
   "_comment": "Keep dependencies in sync with apps/api/package.json.",
   "dependencies": {
+    "@agent-browser/sandbox": "^0.45.1",
     "@jyut/shared": "file:../packages/yue-shared",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^1.4.0",
     "@supabase/supabase-js": "^2.49.1",
+    "@vercel/sandbox": "^5.4.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.22.3",

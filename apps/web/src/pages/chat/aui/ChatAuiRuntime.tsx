@@ -102,6 +102,7 @@ import {
   SEARCH_STALL_ERROR,
   TOOL_STALL_ERROR,
 } from '../../../lib/chatSearchStall'
+import { retainHostedChatImages } from '../../../lib/chatHostedImages'
 import {
   appendSanitizedStreamText,
   deepseekChatTextLooksLeaked,
@@ -1569,7 +1570,8 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
             }
           },
           onContentReplace: (text) => {
-            assembled = sanitizeDeepseekChatVisibleText(text).slice(0, MAX_CONTENT_CHARS)
+            const sanitized = sanitizeDeepseekChatVisibleText(text).slice(0, MAX_CONTENT_CHARS)
+            assembled = retainHostedChatImages(assembled, sanitized).slice(0, MAX_CONTENT_CHARS)
             schedulePaint()
           },
           onDelta: (delta) => {
