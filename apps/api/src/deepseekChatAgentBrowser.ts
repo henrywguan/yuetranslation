@@ -16,12 +16,13 @@ const SNAPSHOT_CAP = 12_000
 const SCREENSHOT_MAX_BYTES = 1_500_000
 const BROWSER_SESSION = 'jyut'
 
-export type AgentBrowserLookup = (hostname: string) => Promise<string>
+export type AgentBrowserLookup = (hostname: string) => Promise<string[]>
 
 export type AgentBrowserSandboxHandle = {
   runCommand(
     command: string,
     args: readonly string[],
+    opts?: { signal?: AbortSignal },
   ): Promise<{
     exitCode?: number
     stdout(): Promise<string>
@@ -42,7 +43,7 @@ export type AgentBrowserRuntime = {
   run: (
     sandbox: AgentBrowserSandboxHandle,
     args: readonly string[],
-    options?: { json?: boolean },
+    options?: { json?: boolean; signal?: AbortSignal },
   ) => Promise<AgentBrowserRunResult>
 }
 
@@ -186,13 +187,16 @@ export async function assertPublicAgentBrowserUrl(
   lookup: AgentBrowserLookup,
 ): Promise<URL> {
   const url = parsePublicAgentBrowserUrl(raw)
-  let address = ''
+  let addresses: string[] = []
   try {
-    address = await lookup(url.hostname)
+    addresses = await lookup(url.hostname)
   } catch {
     throw new Error('DNS lookup failed.')
   }
-  if (!address || isBlockedBrowserAddress(address)) {
+  const list = (Array.isArray(addresses) ? addresses : [])
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
+  if (!list.length || list.some((address) => isBlockedBrowserAddress(address))) {
     throw new Error('Resolved address is private or local, which is blocked.')
   }
   return url
@@ -228,13 +232,24 @@ function clipError(err: unknown): string {
   return msg.replace(/\s+/g, ' ').trim().slice(0, 500)
 }
 
-async function lookupPublicAddress(hostname: string): Promise<string> {
-  const looked = await dns.lookup(hostname)
-  return looked.address
+function abortError(): Error {
+  const err = new Error('Aborted')
+  err.name = 'AbortError'
+  return err
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError'
+}
+
+/** Every A and AAAA record. One private address blocks the host. */
+async function lookupPublicAddresses(hostname: string): Promise<string[]> {
+  const looked = await dns.lookup(hostname, { all: true, verbatim: true })
+  return looked.map((row) => row.address)
 }
 
 const productionRuntime: AgentBrowserRuntime = {
-  lookup: lookupPublicAddress,
+  lookup: lookupPublicAddresses,
   async createSandbox() {
     const { createAgentBrowserSandbox } = await import('@agent-browser/sandbox/vercel')
     // Library reads AGENT_BROWSER_SNAPSHOT_ID and uses OIDC when Vercel token trio is absent.
@@ -243,16 +258,29 @@ const productionRuntime: AgentBrowserRuntime = {
     })
   },
   async run(sandbox, args, options) {
-    const { runAgentBrowserCommand } = await import('@agent-browser/sandbox/vercel')
-    const result = await runAgentBrowserCommand(
-      sandbox as Parameters<typeof runAgentBrowserCommand>[0],
-      args,
-      {
-        json: options?.json !== false,
-        session: BROWSER_SESSION,
-      },
+    if (options?.signal?.aborted) throw abortError()
+    const { buildAgentBrowserArgv } = await import('@agent-browser/sandbox/vercel')
+    const { createAgentBrowserCommandResult, throwIfCommandFailed } = await import(
+      '@agent-browser/sandbox'
     )
-    return { stdout: result.stdout, stderr: result.stderr, json: result.json }
+    const argv = buildAgentBrowserArgv(args, {
+      json: options?.json !== false,
+      session: BROWSER_SESSION,
+    })
+    // The package helper does not forward AbortSignal. Sandbox.runCommand does, and kills the process.
+    const result = await sandbox.runCommand('agent-browser', argv, { signal: options?.signal })
+    const stdout = await result.stdout()
+    const stderr = await result.stderr()
+    if (options?.signal?.aborted) throw abortError()
+    const settled = throwIfCommandFailed(
+      createAgentBrowserCommandResult({
+        command: ['agent-browser', ...argv].join(' '),
+        exitCode: result.exitCode,
+        stderr,
+        stdout,
+      }),
+    )
+    return { stdout: settled.stdout, stderr: settled.stderr, json: settled.json }
   },
 }
 
@@ -260,14 +288,45 @@ export class AgentBrowserTurn {
   private sandbox: AgentBrowserSandboxHandle | null = null
   private creating: Promise<AgentBrowserSandboxHandle> | null = null
   private closed = false
+  private aborted = false
+  private signal: AbortSignal | undefined
   private actions = 0
   private lastUrl = ''
   private gate: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly runtime: AgentBrowserRuntime) {}
 
-  private runExclusive<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.gate.then(fn, fn)
+  /** Remember the tool signal. A later tool gets its own signal; an earlier abort still sticks. */
+  bindSignal(signal?: AbortSignal): void {
+    this.signal = signal
+    if (!signal) return
+    if (signal.aborted) {
+      this.aborted = true
+      return
+    }
+    signal.addEventListener(
+      'abort',
+      () => {
+        this.aborted = true
+      },
+      { once: true },
+    )
+  }
+
+  isAborted(): boolean {
+    return this.aborted || Boolean(this.signal?.aborted)
+  }
+
+  private runExclusive<T>(fn: () => Promise<T>, opts?: { ignoreAbort?: boolean }): Promise<T> {
+    const run = async () => {
+      if (!opts?.ignoreAbort && (this.aborted || this.signal?.aborted)) {
+        this.aborted = true
+        await this.closeInner()
+        throw abortError()
+      }
+      return fn()
+    }
+    const next = this.gate.then(run, run)
     this.gate = next.then(
       () => undefined,
       () => undefined,
@@ -275,36 +334,84 @@ export class AgentBrowserTurn {
     return next
   }
 
+  private async rejectIfAborted(): Promise<void> {
+    if (!(this.aborted || this.signal?.aborted)) return
+    this.aborted = true
+    await this.closeInner()
+    throw abortError()
+  }
+
   private async ensure(): Promise<AgentBrowserSandboxHandle> {
     if (this.closed) throw new Error('Agent browser sandbox is closed.')
     if (this.sandbox) return this.sandbox
     if (!this.creating) {
       const pending = this.runtime.createSandbox()
-      this.creating = pending.then((sb) => {
-        if (!this.closed) this.sandbox = sb
-        return sb
-      })
+      this.creating = pending.then(
+        (sb) => {
+          if (!this.closed) this.sandbox = sb
+          return sb
+        },
+        (err: unknown) => {
+          this.creating = null
+          throw err
+        },
+      )
     }
     const sb = await this.creating
     if (this.closed) throw new Error('Agent browser sandbox is closed.')
     return sb
   }
 
+  /** Counts an action only after the VM exists, so a failed boot can be retried. */
   private async reserve(): Promise<AgentBrowserSandboxHandle> {
+    await this.rejectIfAborted()
     if (this.closed) throw new Error('Agent browser sandbox is closed.')
     if (this.actions >= AGENT_BROWSER_MAX_ACTIONS) {
       throw new Error(
         `Agent browser action cap (${AGENT_BROWSER_MAX_ACTIONS}) reached for this turn. Answer from what you have. Cheap lookups stay on deepseek_web_search and deepseek_read_url.`,
       )
     }
+    const sb = await this.ensure()
+    await this.rejectIfAborted()
     this.actions += 1
-    return this.ensure()
+    return sb
   }
 
-  private async assertLandedPublic(sb: AgentBrowserSandboxHandle): Promise<void> {
-    const result = await this.runtime.run(sb, ['get', 'url'])
+  private async runChecked(
+    sb: AgentBrowserSandboxHandle,
+    args: readonly string[],
+    options?: { json?: boolean; signal?: AbortSignal },
+  ): Promise<AgentBrowserRunResult> {
+    await this.rejectIfAborted()
+    let result: AgentBrowserRunResult
+    try {
+      result = await this.runtime.run(sb, args, {
+        json: options?.json,
+        signal: options?.signal,
+      })
+    } catch (err) {
+      if (isAbortError(err) || options?.signal?.aborted || this.aborted) {
+        this.aborted = true
+        await this.closeInner()
+        throw abortError()
+      }
+      throw err
+    }
+    await this.rejectIfAborted()
+    return result
+  }
+
+  /** Missing or non-public URLs close the page. Checked before snapshot, click, and screenshot, and after navigation. */
+  private async assertLandedPublic(
+    sb: AgentBrowserSandboxHandle,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const result = await this.runChecked(sb, ['get', 'url'], { signal })
     const landed = landedUrl(result.json, result.stdout)
-    if (!landed) return
+    if (!landed) {
+      await this.runtime.run(sb, ['close'], { json: false }).catch(() => undefined)
+      throw new Error('Browser URL could not be verified, so the page was closed.')
+    }
     try {
       const url = await assertPublicAgentBrowserUrl(landed, this.runtime.lookup)
       this.lastUrl = url.toString()
@@ -315,20 +422,29 @@ export class AgentBrowserTurn {
   }
 
   open(urlRaw: string): Promise<{ ok: true; url: string }> {
+    const signal = this.signal
     return this.runExclusive(async () => {
+      await this.rejectIfAborted()
       if (this.closed) throw new Error('Agent browser sandbox is closed.')
       const url = await assertPublicAgentBrowserUrl(urlRaw, this.runtime.lookup)
+      await this.rejectIfAborted()
       const sb = await this.reserve()
-      await this.runtime.run(sb, ['open', url.toString()])
-      await this.assertLandedPublic(sb)
+      await this.runChecked(sb, ['open', url.toString()], { signal })
+      await this.assertLandedPublic(sb, signal)
       return { ok: true as const, url: this.lastUrl || url.toString() }
     })
   }
 
   snapshot(): Promise<{ ok: true; snapshot: string }> {
+    const signal = this.signal
     return this.runExclusive(async () => {
+      await this.rejectIfAborted()
       const sb = await this.reserve()
-      const result = await this.runtime.run(sb, ['snapshot', '-i', '-c'], { json: false })
+      await this.assertLandedPublic(sb, signal)
+      const result = await this.runChecked(sb, ['snapshot', '-i', '-c'], {
+        json: false,
+        signal,
+      })
       const text = String(result.stdout || '').trim().slice(0, SNAPSHOT_CAP)
       if (!text) throw new Error('Snapshot was empty.')
       return { ok: true as const, snapshot: text }
@@ -336,27 +452,45 @@ export class AgentBrowserTurn {
   }
 
   click(refRaw: string): Promise<{ ok: true; ref: string; url: string }> {
+    const signal = this.signal
     return this.runExclusive(async () => {
+      await this.rejectIfAborted()
       const ref = String(refRaw || '').trim()
       if (!/^@e\d{1,4}$/.test(ref)) {
         throw new Error('click ref must be a snapshot ref like @e3.')
       }
       const sb = await this.reserve()
-      await this.runtime.run(sb, ['click', ref])
-      await this.assertLandedPublic(sb)
+      await this.assertLandedPublic(sb, signal)
+      await this.runChecked(sb, ['click', ref], { signal })
+      await this.assertLandedPublic(sb, signal)
       return { ok: true as const, ref, url: this.lastUrl }
     })
   }
 
   screenshot(): Promise<{ bytes: Buffer; pageUrl: string }> {
+    const signal = this.signal
     return this.runExclusive(async () => {
+      await this.rejectIfAborted()
       const sb = await this.reserve()
-      const result = await this.runtime.run(sb, ['screenshot'])
+      await this.assertLandedPublic(sb, signal)
+      const result = await this.runChecked(sb, ['screenshot'], { signal })
+      await this.assertLandedPublic(sb, signal)
       const path = screenshotPath(result.json)
       if (!isSafeScreenshotPath(path)) {
         throw new Error('Screenshot did not return a safe file path.')
       }
-      const encoded = await sb.runCommand('base64', ['-w', '0', path])
+      let encoded: Awaited<ReturnType<AgentBrowserSandboxHandle['runCommand']>>
+      try {
+        encoded = await sb.runCommand('base64', ['-w', '0', path], { signal })
+      } catch (err) {
+        if (isAbortError(err) || signal?.aborted || this.aborted) {
+          this.aborted = true
+          await this.closeInner()
+          throw abortError()
+        }
+        throw err
+      }
+      await this.rejectIfAborted()
       if (encoded.exitCode && encoded.exitCode !== 0) {
         throw new Error('Screenshot read failed.')
       }
@@ -370,7 +504,7 @@ export class AgentBrowserTurn {
   }
 
   close(): Promise<void> {
-    return this.runExclusive(() => this.closeInner())
+    return this.runExclusive(() => this.closeInner(), { ignoreAbort: true })
   }
 
   private async closeInner(): Promise<void> {
@@ -419,7 +553,8 @@ export async function executeAgentBrowserTool(
       code: 'agent_browser_off',
     })
   }
-  if (ctx.signal?.aborted) {
+  ctx.agentBrowser.bindSignal(ctx.signal)
+  if (ctx.agentBrowser.isAborted()) {
     return JSON.stringify({ error: 'Aborted', code: 'aborted' })
   }
   try {
@@ -448,6 +583,7 @@ export async function executeAgentBrowserTool(
     }
     return JSON.stringify({ error: `Unknown agent browser tool: ${name}` })
   } catch (err) {
+    if (isAbortError(err)) return JSON.stringify({ error: 'Aborted', code: 'aborted' })
     return JSON.stringify({ error: clipError(err) })
   }
 }

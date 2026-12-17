@@ -17,7 +17,11 @@ import { deepseekChatSupportsNativeWebTools } from './deepseekChat.js'
 import { buildDeepseekChatToolList, DEEPSEEK_CHAT_WEB_TOOLS } from './deepseekChatHarness.js'
 import { getGeneratedChatImage } from './deepseekChatImage.js'
 import { buildPluginTools, listChatPlugins } from './deepseekChatMcp.js'
-import { executeDeepseekChatTool, isMutatingChatTool } from './deepseekChatTools.js'
+import {
+  executeDeepseekChatTool,
+  executeDeepseekChatToolWithTimeout,
+  isMutatingChatTool,
+} from './deepseekChatTools.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -134,12 +138,17 @@ function installFake(opts?: { lookup?: AgentBrowserRuntime['lookup']; redirectTo
     },
   }
   const runtime: AgentBrowserRuntime = {
-    lookup: opts?.lookup ?? (async () => '93.184.216.34'),
+    lookup: opts?.lookup ?? (async () => ['93.184.216.34']),
     async createSandbox() {
       creates += 1
       return sandbox
     },
     async run(_sb, args, options) {
+      if (options?.signal?.aborted) {
+        const err = new Error('Aborted')
+        err.name = 'AbortError'
+        throw err
+      }
       commands.push(['agent-browser', ...args, options?.json === false ? 'json:off' : 'json:on'])
       const cmd = args[0]
       const arg = args[1]
@@ -183,7 +192,7 @@ const off = JSON.parse(
 ) as { code?: string }
 assert.equal(off.code, 'agent_browser_off')
 
-const rebind = installFake({ lookup: async () => '10.0.0.8' })
+const rebind = installFake({ lookup: async () => ['10.0.0.8'] })
 const rebindTurn = createAgentBrowserTurn(rebind.runtime)
 const rebindResult = JSON.parse(
   await executeDeepseekChatTool(
@@ -194,6 +203,58 @@ const rebindResult = JSON.parse(
 ) as { error?: string }
 assert.match(String(rebindResult.error), /private|local/i)
 assert.equal(rebind.creates(), 0, 'Private DNS does not boot a sandbox')
+
+const mixedDns = installFake({ lookup: async () => ['93.184.216.34', '10.0.0.8'] })
+const mixedResult = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: createAgentBrowserTurn(mixedDns.runtime) },
+  ),
+) as { error?: string }
+assert.match(String(mixedResult.error), /private|local/i)
+assert.equal(mixedDns.creates(), 0, 'One private A record blocks the host')
+
+const emptyDns = installFake({ lookup: async () => [] })
+const emptyDnsResult = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: createAgentBrowserTurn(emptyDns.runtime) },
+  ),
+) as { error?: string }
+assert.match(String(emptyDnsResult.error), /private|local/i)
+assert.equal(emptyDns.creates(), 0, 'Empty DNS does not boot a sandbox')
+
+const flaky = installFake()
+let boots = 0
+const bootInner = flaky.runtime.createSandbox.bind(flaky.runtime)
+flaky.runtime.createSandbox = async () => {
+  boots += 1
+  if (boots === 1) throw new Error('boot failed')
+  return bootInner()
+}
+const flakyTurn = createAgentBrowserTurn(flaky.runtime)
+const bootFail = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: flakyTurn },
+  ),
+) as { error?: string }
+assert.match(String(bootFail.error), /boot failed/)
+assert.equal(flaky.creates(), 0)
+const bootOk = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: flakyTurn },
+  ),
+) as { ok?: boolean }
+assert.equal(bootOk.ok, true, 'A failed boot does not poison the turn')
+assert.equal(boots, 2)
+assert.equal(flaky.creates(), 1)
+await flakyTurn.close()
 
 const askBlock = installFake()
 const askResult = JSON.parse(
@@ -304,6 +365,14 @@ unsafeRuntime.run = async (sb, args, options) => {
   return originalRun(sb, args, options)
 }
 const unsafeTurn = createAgentBrowserTurn(unsafeRuntime)
+const unsafeOpened = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com/docs' }),
+    { chatMode: 'agent', agentBrowser: unsafeTurn },
+  ),
+) as { ok?: boolean }
+assert.equal(unsafeOpened.ok, true)
 const unsafeShot = JSON.parse(
   await executeDeepseekChatTool('agent_browser_screenshot', '{}', {
     chatMode: 'agent',
@@ -316,7 +385,15 @@ await unsafeTurn.close()
 
 const capped = installFake()
 const cappedTurn = createAgentBrowserTurn(capped.runtime)
-for (let i = 0; i < AGENT_BROWSER_MAX_ACTIONS; i += 1) {
+const cappedOpen = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: cappedTurn },
+  ),
+) as { ok?: boolean }
+assert.equal(cappedOpen.ok, true)
+for (let i = 0; i < AGENT_BROWSER_MAX_ACTIONS - 1; i += 1) {
   const step = JSON.parse(
     await executeDeepseekChatTool('agent_browser_snapshot', '{}', {
       chatMode: 'agent',
@@ -335,10 +412,167 @@ assert.match(String(overflow.error), /action cap/)
 assert.equal(capped.creates(), 1)
 await cappedTurn.close()
 
+const unverified = installFake()
+const unverifiedRun = unverified.runtime.run
+unverified.runtime.run = async (sb, args, options) => {
+  if (args[0] === 'get' && args[1] === 'url') {
+    return { stdout: '', stderr: '', json: {} }
+  }
+  return unverifiedRun(sb, args, options)
+}
+const unverifiedTurn = createAgentBrowserTurn(unverified.runtime)
+const unverifiedResult = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: unverifiedTurn },
+  ),
+) as { ok?: boolean; error?: string }
+assert.notEqual(unverifiedResult.ok, true)
+assert.match(String(unverifiedResult.error), /could not be verified/)
+assert.ok(
+  unverified.commands.some((c) => c[1] === 'close'),
+  'Missing landed URL closes the page',
+)
+await unverifiedTurn.close()
+
+const drifted = installFake()
+let urlReads = 0
+const driftedRun = drifted.runtime.run
+drifted.runtime.run = async (sb, args, options) => {
+  if (args[0] === 'get' && args[1] === 'url') {
+    urlReads += 1
+    if (urlReads > 1) {
+      return {
+        stdout: 'http://127.0.0.1/secret',
+        stderr: '',
+        json: { data: { url: 'http://127.0.0.1/secret' } },
+      }
+    }
+  }
+  return driftedRun(sb, args, options)
+}
+const driftedTurn = createAgentBrowserTurn(drifted.runtime)
+const driftedOpen = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: driftedTurn },
+  ),
+) as { ok?: boolean }
+assert.equal(driftedOpen.ok, true)
+const driftedSnap = JSON.parse(
+  await executeDeepseekChatTool('agent_browser_snapshot', '{}', {
+    chatMode: 'agent',
+    agentBrowser: driftedTurn,
+  }),
+) as { snapshot?: string; error?: string }
+assert.equal(driftedSnap.snapshot, undefined)
+assert.match(String(driftedSnap.error), /private|local|https/i)
+assert.ok(
+  !drifted.commands.some((c) => c[1] === 'snapshot'),
+  'Snapshot does not run once the page has left the public web',
+)
+await driftedTurn.close()
+
+const rebinding = installFake()
+let lookups = 0
+rebinding.runtime.lookup = async () => {
+  lookups += 1
+  return lookups > 2 ? ['10.1.1.1'] : ['93.184.216.34']
+}
+const rebindingTurn = createAgentBrowserTurn(rebinding.runtime)
+const rebindingOpen = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: rebindingTurn },
+  ),
+) as { ok?: boolean }
+assert.equal(rebindingOpen.ok, true)
+const rebindingShot = JSON.parse(
+  await executeDeepseekChatTool('agent_browser_screenshot', '{}', {
+    chatMode: 'agent',
+    agentBrowser: rebindingTurn,
+  }),
+) as { ok?: boolean; error?: string }
+assert.notEqual(rebindingShot.ok, true)
+assert.match(String(rebindingShot.error), /private|local/i)
+assert.ok(!rebinding.commands.some((c) => c[1] === 'screenshot'))
+assert.ok(!rebinding.commands.some((c) => c[0] === 'base64'))
+await rebindingTurn.close()
+
+const hanging = installFake()
+const hangingRun = hanging.runtime.run
+let markOpenStarted: () => void = () => undefined
+const openStarted = new Promise<void>((resolve) => {
+  markOpenStarted = resolve
+})
+hanging.runtime.run = async (sb, args, options) => {
+  if (args[0] === 'open') {
+    markOpenStarted()
+    await new Promise<void>((_resolve, reject) => {
+      const fail = () => {
+        const err = new Error('Aborted')
+        err.name = 'AbortError'
+        reject(err)
+      }
+      if (options?.signal?.aborted) {
+        fail()
+        return
+      }
+      options?.signal?.addEventListener('abort', fail, { once: true })
+    })
+  }
+  return hangingRun(sb, args, options)
+}
+const hangingTurn = createAgentBrowserTurn(hanging.runtime)
+const hangOpen = executeDeepseekChatToolWithTimeout(
+  'agent_browser_open',
+  JSON.stringify({ url: 'https://example.com' }),
+  { chatMode: 'agent', agentBrowser: hangingTurn },
+  400,
+)
+const hangSnap = executeDeepseekChatTool('agent_browser_snapshot', '{}', {
+  chatMode: 'agent',
+  agentBrowser: hangingTurn,
+})
+const keepAlive = setInterval(() => undefined, 50)
+let hangOpenRaw = ''
+let hangSnapRaw = ''
+try {
+  const raced = await Promise.race([
+    (async () => {
+      await openStarted
+      return Promise.all([hangOpen, hangSnap])
+    })(),
+    new Promise<never>((_resolve, reject) => {
+      setTimeout(() => reject(new Error('browser abort smoke hung')), 2000)
+    }),
+  ])
+  hangOpenRaw = raced[0]
+  hangSnapRaw = raced[1]
+} finally {
+  clearInterval(keepAlive)
+}
+const hangOpenResult = JSON.parse(hangOpenRaw) as { code?: string }
+const hangSnapResult = JSON.parse(hangSnapRaw) as { code?: string; snapshot?: string }
+assert.equal(hangOpenResult.code, 'tool_timeout')
+assert.equal(hangSnapResult.code, 'aborted')
+assert.equal(hangSnapResult.snapshot, undefined)
+assert.ok(!hanging.commands.some((c) => c[1] === 'snapshot'))
+assert.ok(!hanging.commands.some((c) => c[1] === 'open'), 'Aborted open does not finish navigating')
+assert.equal(hanging.stops(), hanging.creates())
+assert.equal(hanging.creates(), 1)
+await hangingTurn.close()
+assert.equal(hanging.stops(), 1)
+
 const src = readFileSync(path.join(here, 'deepseekChatAgentBrowser.ts'), 'utf8')
 assert.doesNotMatch(src, /--stealth|obscura|computer-use|computer_use|--cdp/i)
 assert.match(src, /createAgentBrowserSandbox/)
-assert.match(src, /runAgentBrowserCommand/)
+assert.match(src, /buildAgentBrowserArgv/)
+assert.match(src, /all:\s*true/)
+assert.match(src, /this\.creating = null/)
 assert.match(src, /@agent-browser\/sandbox\/vercel/)
 assert.match(src, /AGENT_BROWSER_SNAPSHOT_ID/)
 assert.match(src, /sandbox\.stop|sb\.stop/)
