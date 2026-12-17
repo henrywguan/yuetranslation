@@ -6,6 +6,7 @@
  * Sandbox time is billed. On Vercel, Sandbox auth is OIDC. AGENT_BROWSER_SNAPSHOT_ID is optional.
  */
 import dns from 'node:dns/promises'
+import net from 'node:net'
 import { hostChatImageBytes } from './deepseekChatImage.js'
 
 export const AGENT_BROWSER_PLUGIN_ID = 'agent-browser'
@@ -124,11 +125,81 @@ function ipv4Parts(ip: string): number[] | null {
   return parts
 }
 
+function hextet(part: string): number | null {
+  if (!/^[0-9a-f]{1,4}$/.test(part)) return null
+  return Number.parseInt(part, 16)
+}
+
+function expandIpv6(address: string): number[] | null {
+  if (!address.includes(':') || address.includes('.') || address.includes(':::')) return null
+  const halves = address.split('::')
+  if (halves.length > 2) return null
+  const parseSide = (side: string): number[] | null => {
+    if (!side) return []
+    const out: number[] = []
+    for (const part of side.split(':')) {
+      const n = hextet(part)
+      if (n === null) return null
+      out.push(n)
+    }
+    return out
+  }
+  if (halves.length === 1) {
+    const full = parseSide(address)
+    if (!full || full.length !== 8) return null
+    return full
+  }
+  const left = parseSide(halves[0] ?? '')
+  const right = parseSide(halves[1] ?? '')
+  if (!left || !right) return null
+  const fill = 8 - left.length - right.length
+  if (fill < 1) return null
+  return [...left, ...new Array<number>(fill).fill(0), ...right]
+}
+
+function isIpv4Mapped(groups: number[]): boolean {
+  return (
+    groups.length === 8 &&
+    groups[0] === 0 &&
+    groups[1] === 0 &&
+    groups[2] === 0 &&
+    groups[3] === 0 &&
+    groups[4] === 0 &&
+    groups[5] === 0xffff
+  )
+}
+
+/**
+ * Embedded IPv4 from any ::ffff:0:0/96 spelling, or null.
+ * Covers dotted, hex (::ffff:7f00:1), and expanded (0:0:0:0:0:ffff:10.0.0.1) forms.
+ * Hostnames such as fda.gov are not addresses and return null.
+ */
+function unwrapIpv4Mapped(address: string): string | null {
+  const zoneAt = address.indexOf('%')
+  const ip = zoneAt === -1 ? address : address.slice(0, zoneAt)
+  if (net.isIP(ip) !== 6) return null
+  const dotted = /^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip)
+  if (dotted) {
+    const parts = ipv4Parts(dotted[2] ?? '')
+    if (!parts) return null
+    const hi = ((parts[0] ?? 0) << 8) | (parts[1] ?? 0)
+    const lo = ((parts[2] ?? 0) << 8) | (parts[3] ?? 0)
+    const groups = expandIpv6(`${dotted[1] ?? ''}${hi.toString(16)}:${lo.toString(16)}`)
+    if (!groups || !isIpv4Mapped(groups)) return null
+    return `${parts[0]}.${parts[1]}.${parts[2]}.${parts[3]}`
+  }
+  const groups = expandIpv6(ip)
+  if (!groups || !isIpv4Mapped(groups)) return null
+  const hi = groups[6] ?? 0
+  const lo = groups[7] ?? 0
+  return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`
+}
+
 /** True for loopback, link-local, RFC1918, CGNAT, and other non-public addresses. */
 export function isBlockedBrowserAddress(address: string): boolean {
-  let ip = stripHost(address)
-  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip)
-  if (mapped) ip = mapped[1]!
+  let ip = stripHost(address).trim()
+  const mapped = unwrapIpv4Mapped(ip)
+  if (mapped) ip = mapped
   if (ip === '::1' || ip === '::' || ip === '0.0.0.0') return true
   // ULA / link-local / multicast only. A leading "fd" or "fc" on a hostname (fda.gov) is not an address.
   if (ip.includes(':') && (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80') || ip.startsWith('ff'))) {
@@ -177,6 +248,7 @@ export function parsePublicAgentBrowserUrl(raw: string): URL {
   }
   if (url.username || url.password) throw new Error('URLs with credentials are blocked.')
   if (url.protocol !== 'https:') throw new Error('Only public https URLs are allowed.')
+  // Hostname is checked after IPv4-mapped forms are unwrapped (hex and expanded included).
   if (isBlockedBrowserHostname(url.hostname)) {
     throw new Error('Private or local hosts are blocked.')
   }
@@ -197,6 +269,7 @@ export async function assertPublicAgentBrowserUrl(
   const list = (Array.isArray(addresses) ? addresses : [])
     .map((item) => String(item || '').trim())
     .filter(Boolean)
+  // DNS answers use the same unwrap, so hex and expanded mapped addresses are private too.
   if (!list.length || list.some((address) => isBlockedBrowserAddress(address))) {
     throw new Error('Resolved address is private or local, which is blocked.')
   }
@@ -402,6 +475,17 @@ export class AgentBrowserTurn {
     return result
   }
 
+  /**
+   * Snapshot, click, and screenshot must not call ensure/createSandbox until open has
+   * stored a public page. A blocked host fails this check and does not boot a VM.
+   */
+  private requireEstablishedPublicPage(): void {
+    if (!this.lastUrl) {
+      throw new Error('No public page is open. Call agent_browser_open first.')
+    }
+    parsePublicAgentBrowserUrl(this.lastUrl)
+  }
+
   /** Missing or non-public URLs close the page. Checked before snapshot, click, and screenshot, and after navigation. */
   private async assertLandedPublic(
     sb: AgentBrowserSandboxHandle,
@@ -440,6 +524,7 @@ export class AgentBrowserTurn {
     const signal = this.signal
     return this.runExclusive(async () => {
       await this.rejectIfAborted()
+      this.requireEstablishedPublicPage()
       const sb = await this.reserve()
       await this.assertLandedPublic(sb, signal)
       const result = await this.runChecked(sb, ['snapshot', '-i', '-c'], {
@@ -460,6 +545,7 @@ export class AgentBrowserTurn {
       if (!/^@e\d{1,4}$/.test(ref)) {
         throw new Error('click ref must be a snapshot ref like @e3.')
       }
+      this.requireEstablishedPublicPage()
       const sb = await this.reserve()
       await this.assertLandedPublic(sb, signal)
       await this.runChecked(sb, ['click', ref], { signal })
@@ -472,6 +558,7 @@ export class AgentBrowserTurn {
     const signal = this.signal
     return this.runExclusive(async () => {
       await this.rejectIfAborted()
+      this.requireEstablishedPublicPage()
       const sb = await this.reserve()
       await this.assertLandedPublic(sb, signal)
       const result = await this.runChecked(sb, ['screenshot'], { signal })
