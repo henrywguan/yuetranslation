@@ -130,7 +130,8 @@ export function isBlockedBrowserAddress(address: string): boolean {
   const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip)
   if (mapped) ip = mapped[1]!
   if (ip === '::1' || ip === '::' || ip === '0.0.0.0') return true
-  if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80') || ip.startsWith('ff')) {
+  // ULA / link-local / multicast only. A leading "fd" or "fc" on a hostname (fda.gov) is not an address.
+  if (ip.includes(':') && (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80') || ip.startsWith('ff'))) {
     return true
   }
   const parts = ipv4Parts(ip)
