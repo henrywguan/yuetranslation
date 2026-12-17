@@ -7,6 +7,7 @@ import {
   AGENT_BROWSER_PLUGIN_ID,
   AGENT_BROWSER_TOOLS,
   agentBrowserPluginRequested,
+  assertPublicAgentBrowserUrl,
   createAgentBrowserTurn,
   isBlockedBrowserAddress,
   parsePublicAgentBrowserUrl,
@@ -111,10 +112,107 @@ assert.equal(isBlockedBrowserAddress('::ffff:127.0.0.1'), true)
 assert.equal(isBlockedBrowserAddress('fd00::1'), true)
 assert.equal(isBlockedBrowserAddress('2606:4700:4700::1111'), false)
 assert.equal(isBlockedBrowserAddress('fda.gov'), false, 'Hostname prefix is not an IPv6 address')
+assert.equal(isBlockedBrowserAddress('fcc.gov'), false, 'Hostname prefix is not an IPv6 address')
+for (const [address, label] of [
+  ['::ffff:7f00:1', 'hex loopback'],
+  ['::ffff:a00:1', 'hex RFC1918 10/8'],
+  ['::ffff:c0a8:1', 'hex RFC1918 192.168/16'],
+  ['::ffff:c0a8:10a', 'hex RFC1918 192.168.1.10'],
+  ['::ffff:ac10:1', 'hex RFC1918 172.16/12'],
+  ['::ffff:a9fe:a9fe', 'hex link-local'],
+  ['::ffff:7f00:1%lo', 'hex loopback with zone'],
+  ['::FFFF:A00:1', 'hex RFC1918 uppercase'],
+  ['0:0:0:0:0:ffff:127.0.0.1', 'expanded dotted loopback'],
+  ['0:0:0:0:0:ffff:10.0.0.1', 'expanded dotted RFC1918 10/8'],
+  ['0:0:0:0:0:ffff:192.168.0.1', 'expanded dotted RFC1918 192.168/16'],
+  ['0:0:0:0:0:ffff:172.16.0.1', 'expanded dotted RFC1918 172.16/12'],
+  ['0:0:0:0:0:ffff:169.254.169.254', 'expanded dotted link-local'],
+  ['0:0:0:0:0:ffff:7f00:1', 'expanded hex loopback'],
+  ['0:0:0:0:0:ffff:a00:1', 'expanded hex RFC1918'],
+  ['0:0:0:0:0:ffff:a9fe:a9fe', 'expanded hex link-local'],
+  ['0000:0000:0000:0000:0000:ffff:0a00:0001', 'zero-padded hex RFC1918'],
+  ['0000:0000:0000:0000:0000:ffff:7f00:0001', 'zero-padded hex loopback'],
+  ['0000:0000:0000:0000:0000:ffff:a9fe:a9fe', 'zero-padded hex link-local'],
+] as const) {
+  assert.equal(isBlockedBrowserAddress(address), true, label)
+}
+for (const [address, label] of [
+  ['::ffff:8.8.8.8', 'dotted public'],
+  ['::ffff:808:808', 'hex public'],
+  ['0:0:0:0:0:ffff:8.8.8.8', 'expanded dotted public'],
+  ['0:0:0:0:0:ffff:808:808', 'expanded hex public'],
+] as const) {
+  assert.equal(isBlockedBrowserAddress(address), false, label)
+}
 assert.doesNotThrow(() => parsePublicAgentBrowserUrl('https://example.com/docs'))
 assert.doesNotThrow(() => parsePublicAgentBrowserUrl('https://fda.gov/'))
 assert.doesNotThrow(() => parsePublicAgentBrowserUrl('https://fcc.gov/news'))
+assert.doesNotThrow(() => parsePublicAgentBrowserUrl('https://[::ffff:8.8.8.8]/'))
+assert.doesNotThrow(() => parsePublicAgentBrowserUrl('https://[0:0:0:0:0:ffff:8.8.8.8]/'))
 assert.throws(() => parsePublicAgentBrowserUrl('https://[fd00::1]/'), Error)
+for (const blocked of [
+  'https://[::ffff:127.0.0.1]/',
+  'https://[::ffff:7f00:1]/',
+  'https://[::ffff:10.0.0.1]/',
+  'https://[::ffff:a00:1]/',
+  'https://[::ffff:192.168.0.1]/',
+  'https://[::ffff:c0a8:1]/',
+  'https://[::ffff:172.16.0.1]/',
+  'https://[::ffff:ac10:1]/',
+  'https://[::ffff:169.254.169.254]/',
+  'https://[::ffff:a9fe:a9fe]/',
+  'https://[0:0:0:0:0:ffff:10.0.0.1]/',
+  'https://[0:0:0:0:0:ffff:127.0.0.1]/',
+  'https://[0:0:0:0:0:ffff:192.168.0.1]/',
+  'https://[0:0:0:0:0:ffff:169.254.169.254]/',
+  'https://[0000:0000:0000:0000:0000:ffff:0a00:0001]/',
+  'https://[0000:0000:0000:0000:0000:ffff:7f00:0001]/',
+]) {
+  assert.throws(() => parsePublicAgentBrowserUrl(blocked), /private|local/i, blocked)
+}
+for (const address of [
+  '::ffff:7f00:1',
+  '::ffff:a00:1',
+  '::ffff:c0a8:1',
+  '::ffff:ac10:1',
+  '::ffff:a9fe:a9fe',
+  '0:0:0:0:0:ffff:10.0.0.1',
+  '0:0:0:0:0:ffff:127.0.0.1',
+  '0:0:0:0:0:ffff:192.168.0.1',
+  '0:0:0:0:0:ffff:169.254.169.254',
+  '0000:0000:0000:0000:0000:ffff:7f00:0001',
+  '::ffff:7f00:1%lo',
+]) {
+  await assert.rejects(
+    () => assertPublicAgentBrowserUrl('https://example.com/', async () => [address]),
+    /private|local/i,
+    address,
+  )
+}
+await assert.rejects(
+  () =>
+    assertPublicAgentBrowserUrl('https://example.com/', async () => ['93.184.216.34', '::ffff:a00:1']),
+  /private|local/i,
+)
+await assert.rejects(
+  () =>
+    assertPublicAgentBrowserUrl('https://[0:0:0:0:0:ffff:10.0.0.1]/', async () => {
+      throw new Error('DNS should not run for a blocked mapped host')
+    }),
+  /private|local/i,
+)
+await assert.rejects(
+  () =>
+    assertPublicAgentBrowserUrl('https://[::ffff:7f00:1]/', async () => {
+      throw new Error('DNS should not run for a blocked mapped host')
+    }),
+  /private|local/i,
+)
+const mappedPublicDns = await assertPublicAgentBrowserUrl('https://example.com/', async () => [
+  '::ffff:8.8.8.8',
+  '0:0:0:0:0:ffff:808:808',
+])
+assert.equal(mappedPublicDns.hostname, 'example.com')
 
 type Fake = {
   runtime: AgentBrowserRuntime
@@ -232,6 +330,28 @@ const emptyDnsResult = JSON.parse(
 assert.match(String(emptyDnsResult.error), /private|local/i)
 assert.equal(emptyDns.creates(), 0, 'Empty DNS does not boot a sandbox')
 
+const mappedOpen = installFake()
+const mappedOpenResult = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://[::ffff:7f00:1]/' }),
+    { chatMode: 'agent', agentBrowser: createAgentBrowserTurn(mappedOpen.runtime) },
+  ),
+) as { error?: string }
+assert.match(String(mappedOpenResult.error), /private|local/i)
+assert.equal(mappedOpen.creates(), 0, 'Hex-mapped loopback does not boot a sandbox')
+
+const mappedDnsOpen = installFake({ lookup: async () => ['0:0:0:0:0:ffff:10.0.0.1'] })
+const mappedDnsResult = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: createAgentBrowserTurn(mappedDnsOpen.runtime) },
+  ),
+) as { error?: string }
+assert.match(String(mappedDnsResult.error), /private|local/i)
+assert.equal(mappedDnsOpen.creates(), 0, 'Expanded mapped DNS does not boot a sandbox')
+
 const flaky = installFake()
 let boots = 0
 const bootInner = flaky.runtime.createSandbox.bind(flaky.runtime)
@@ -284,6 +404,30 @@ const badClickResult = JSON.parse(
 ) as { error?: string }
 assert.match(String(badClickResult.error), /@e3/)
 assert.equal(badClick.creates(), 0, 'Bad refs do not boot a sandbox')
+
+for (const tool of ['agent_browser_snapshot', 'agent_browser_screenshot'] as const) {
+  const idle = installFake()
+  const idleResult = JSON.parse(
+    await executeDeepseekChatTool(tool, '{}', {
+      chatMode: 'agent',
+      agentBrowser: createAgentBrowserTurn(idle.runtime),
+    }),
+  ) as { error?: string }
+  assert.match(String(idleResult.error), /public page|agent_browser_open/i, tool)
+  assert.equal(idle.creates(), 0, `${tool} does not boot without a public page`)
+  assert.equal(idle.commands.length, 0, `${tool} does not run browser commands without a page`)
+}
+const idleClick = installFake()
+const idleClickResult = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_click',
+    JSON.stringify({ ref: '@e1' }),
+    { chatMode: 'agent', agentBrowser: createAgentBrowserTurn(idleClick.runtime) },
+  ),
+) as { error?: string }
+assert.match(String(idleClickResult.error), /public page|agent_browser_open/i)
+assert.equal(idleClick.creates(), 0, 'click does not boot without a public page')
+assert.equal(idleClick.commands.length, 0)
 
 const live = installFake()
 const turn = createAgentBrowserTurn(live.runtime)
@@ -360,6 +504,30 @@ assert.equal(redirect.creates(), 1)
 assert.ok(redirect.commands.some((c) => c[1] === 'close'), 'Private landing closes the browser')
 await redirectTurn.close()
 assert.equal(redirect.stops(), 1)
+
+const mappedLand = installFake({ redirectTo: 'https://[0:0:0:0:0:ffff:169.254.169.254]/' })
+const mappedLandTurn = createAgentBrowserTurn(mappedLand.runtime)
+const mappedLandResult = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_open',
+    JSON.stringify({ url: 'https://example.com' }),
+    { chatMode: 'agent', agentBrowser: mappedLandTurn },
+  ),
+) as { ok?: boolean; error?: string }
+assert.notEqual(mappedLandResult.ok, true)
+assert.match(String(mappedLandResult.error), /private|local/i)
+assert.equal(mappedLand.creates(), 1, 'Navigation still uses the sandbox opened for the public URL')
+assert.ok(mappedLand.commands.some((c) => c[1] === 'close'), 'Mapped link-local landing closes the browser')
+const mappedLandSnap = JSON.parse(
+  await executeDeepseekChatTool('agent_browser_snapshot', '{}', {
+    chatMode: 'agent',
+    agentBrowser: mappedLandTurn,
+  }),
+) as { snapshot?: string; error?: string }
+assert.equal(mappedLandSnap.snapshot, undefined)
+assert.match(String(mappedLandSnap.error), /public page|agent_browser_open/i)
+assert.equal(mappedLand.creates(), 1, 'Snapshot after a blocked landing does not boot another VM')
+await mappedLandTurn.close()
 
 const unsafe = installFake()
 const unsafeRuntime = unsafe.runtime
