@@ -218,7 +218,8 @@ export function isBlockedBrowserAddress(address: string): boolean {
   return false
 }
 
-function isBlockedBrowserHostname(hostname: string): boolean {
+/** Hostname / literal-IP gate shared with chat `fetch_url` SSRF checks. */
+export function isBlockedBrowserHostname(hostname: string): boolean {
   const h = stripHost(hostname)
   if (!h) return true
   if (h === 'localhost' || h === 'metadata' || h === 'metadata.google.internal') return true

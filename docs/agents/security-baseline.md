@@ -5,11 +5,26 @@ Re-run via **Vulnerability Scanner** automation or chat: follow `docs/agents/sec
 
 Date: 2026-09-04 · Scope: repo `main` + local cloud env health (not production HTTP)  
 Updated: **2026-09-19** — Harbor Quest + Practice Partner full-repo rescan  
-Updated: **2026-10-01** — Deep attack-surface research (all routes + prod); see [`security-attack-surface-2026-10-01.md`](./security-attack-surface-2026-10-01.md)
+Updated: **2026-10-01** — Deep attack-surface research (all routes + prod); see [`security-attack-surface-2026-10-01.md`](./security-attack-surface-2026-10-01.md)  
+Updated: **2026-12-21** — Full-repo + `#/chat` / agent-browser weekly (Project Library: `docs/security-weekly-2026-12-21-code.md`) + fix PR for chat `fetch_url` SSRF parity
 
 ---
 
-## Executive summary (2026-10-01)
+## Executive summary (2026-12-21)
+
+| Area | Status |
+| --- | --- |
+| Secrets / client `VITE_*` | **Healthy** — no service-role / Stripe / Azure keys committed |
+| Health / auth-config | **Healthy** — `security:api-health` fail=0; slim readiness; anon key by design |
+| Open mode / CORS / admin / webhooks | **Healthy** — fail-closed; allowlist CORS; `requireAdmin`; Stripe + auth hooks verified |
+| Agent-browser SSRF / idle boot / abort | **Healthy on main** (#891) — mapped IPv4, no `fda.gov` false positive, no idle VM boot |
+| Chat `fetch_url` SSRF | **FIXED this pass** — aligned with agent-browser helpers (mapped IPv4, DNS all, credentials) |
+| Chat Inbox stub sandbox | **Open (High)** — Family-gated but `node`/`python` on API host when Fly unset — NEEDS_HUMAN |
+| Harbor / Practice boards | **Accepted (beta)** — client-trusted scores |
+| Guest unlimited TTS | **Accepted product** |
+| Full weekly narrative | Cursor Project Library → `docs/security-weekly-2026-12-21-code.md` |
+
+### Prior executive summary (2026-10-01)
 
 | Area | Status |
 | --- | --- |
@@ -48,6 +63,14 @@ None.
 ---
 
 ## High
+
+### [High] Chat Inbox stub sandbox allowlists Node/Python on API host (2026-12-21)
+- **Category:** abuse / injection
+- **Evidence:** Default stub driver; `SANDBOX_STUB_BINARIES` includes interpreters; Fly fallback creates stub. Family/Business + RL only.
+- **Impact:** Entitled user can exec on the API host process (SSRF/CPU) when Fly is not configured.
+- **Fix:** Fly-only on Vercel, or strip interpreters from stub in production.
+- **Fixability:** NEEDS_HUMAN
+- **Why:** Product + Fly billing decision.
 
 ### [High] Harbor Quest client-trusted progress drives global leaderboard
 - **Category:** abuse
