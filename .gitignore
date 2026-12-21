@@ -3,10 +3,22 @@ node_modules/
 dist-marketing/
 apps/web/dist/
 apps/api/dist/
+
+# Env & local secrets — never commit (examples stay tracked)
 .env
-.env.local
-apps/api/.env
-apps/api/.env.local
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_rsa.*
+**/credentials.json
+**/secrets.json
+**/serviceAccount*.json
+.secrets/
+
 .DS_Store
 *.log
 .vite/
