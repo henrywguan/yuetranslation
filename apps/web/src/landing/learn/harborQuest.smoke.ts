@@ -2203,6 +2203,11 @@ assert.match(
   assert.match(playSrc2, /moveToWorld/, 'Learn session wires minimap tap to world move')
   const chatBoxSrc = readFileSync(new URL('./HarborChatBox.tsx', import.meta.url), 'utf8')
   assert.match(chatBoxSrc, /export function HarborChatBox/, 'Harbor public chat box')
+  assert.match(
+    chatBoxSrc,
+    /isImeComposingKeyEvent[\s\S]*Escape/,
+    'Harbor chat Escape ignores IME composition',
+  )
   assert.match(chatBoxSrc, /hq-chat-edge-tab/, 'chat collapses to a History-style edge tab')
   assert.match(chatBoxSrc, /hq-chat-drawer/, 'chat expands into a side drawer')
   assert.match(chatBoxSrc, /useFloatingPanel/, 'desktop chat rail is draggable')

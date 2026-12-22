@@ -844,13 +844,23 @@ assert.match(
 )
 assert.match(
   auiCss,
-  /\.aui-deep-avatar-intro\s*\{[^}]*width:\s*100vw/,
-  'intro overlay spans full viewport width',
+  /\.aui-deep-avatar-intro\s*\{[^}]*inset:\s*0/,
+  'intro overlay uses inset:0 for full viewport',
 )
 assert.match(
   auiCss,
-  /\.aui-deep-avatar-intro\s*\{[^}]*height:\s*100vh/,
-  'intro overlay spans full viewport height',
+  /\.aui-deep-avatar-intro\s*\{[^}]*width:\s*100%/,
+  'intro overlay width avoids 100vw scrollbar gutter',
+)
+assert.match(
+  auiCss,
+  /\.aui-deep-avatar-intro\s*\{[^}]*height:\s*100%/,
+  'intro overlay height fills inset box',
+)
+assert.doesNotMatch(
+  auiCss,
+  /\.aui-deep-avatar-intro\s*\{[^}]*width:\s*100vw/,
+  'intro overlay must not use width:100vw',
 )
 assert.match(
   auiCss,
@@ -978,6 +988,7 @@ assert.equal(
 const viteCfg = readFileSync(join(root, '../vite.config.ts'), 'utf8')
 assert.match(viteCfg, /chat-avatar\/\*\*\/intro\.mp4/, 'SW globIgnores intro mp4')
 assert.match(viteCfg, /intro-poster/, 'SW globIgnores intro poster')
+assert.match(viteCfg, /chat-avatar\/\*\*\/deep-bust\.png/, 'SW excludes chat-avatar deep-bust PNGs')
 assert.match(viteCfg, /chat-avatar\/\*\*\/\*\.glb/, 'SW excludes chat-avatar GLBs')
 assert.match(charSrc, /CHAT_DEEP_AVATAR_CELEBRATE_MODE_KEY/, 'celebrate mode localStorage key')
 assert.match(charSrc, /CHAT_DEEP_AVATAR_CELEBRATE_MODE_EVENT/, 'celebrate mode change event')

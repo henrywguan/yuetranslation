@@ -10,6 +10,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion'
 import { useFloatingPanel } from '../../lib/useFloatingPanel'
 import { inkEase } from '../../lib/motion'
+import { isImeComposingKeyEvent, useImeComposition } from '../../lib/ime'
 import { HARBOR_CHAT_MAX_LEN, sanitizeChatText } from './harborPresence'
 
 export type HarborChatLine = {
@@ -84,6 +85,7 @@ export function HarborChatBox({
   const [edgeY, setEdgeY] = useState(loadEdgeY)
   const edgeYRef = useRef(edgeY)
   edgeYRef.current = edgeY
+  const draftIme = useImeComposition()
   const inputRef = useRef<HTMLInputElement>(null)
   const logRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -175,6 +177,8 @@ export function HarborChatBox({
 
   const onInputKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
+      // Dismissing a CJK IME candidate must not wipe the draft / blur.
+      if (isImeComposingKeyEvent(e, draftIme.isComposing())) return
       e.preventDefault()
       setDraft('')
       inputRef.current?.blur()
@@ -244,8 +248,11 @@ export function HarborChatBox({
           enterKeyHint="send"
           spellCheck
           onChange={(e) => setDraft(e.target.value)}
+          onCompositionStart={draftIme.onCompositionStart}
+          onCompositionEnd={draftIme.onCompositionEnd}
           onFocus={() => setFocused(true)}
           onBlur={() => {
+            draftIme.reset()
             setFocused(false)
             snapViewport()
           }}

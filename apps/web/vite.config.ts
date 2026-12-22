@@ -77,6 +77,8 @@ export default defineConfig({
         globIgnores: [
           '**/assets/harbor-quest/**',
           '**/chat-avatar/**/deep-sheet.png',
+          // Portrait bust stills (~1.1–1.3 MiB each) — runtime-fetch only; do not SW-precache.
+          '**/chat-avatar/**/deep-bust.png',
           // Companion intro MP4/poster — multi‑MB runtime fetch; keep out of SW (2 MiB cap).
           '**/chat-avatar/**/intro.mp4',
           '**/chat-avatar/**/intro-poster.*',
