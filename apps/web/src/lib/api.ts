@@ -831,6 +831,10 @@ export type DeepseekChatApiMessage = {
 export type DeepseekChatSource = {
   url: string
   title: string
+  siteName?: string
+  snippet?: string
+  siteIcon?: string
+  publishedAt?: string
 }
 
 export type DeepseekChatSearchImage = {
@@ -848,6 +852,8 @@ export type DeepseekChatSearchStep = {
   title?: string
   siteName?: string
   snippet?: string
+  siteIcon?: string
+  publishedAt?: string
   images?: DeepseekChatSearchImage[]
 }
 
@@ -891,6 +897,8 @@ export type DeepseekChatStreamHandlers = {
   harness?: boolean
   /** Composer Agent / Ask / Plan (Ask & Plan are read-only on the server). */
   chatMode?: 'agent' | 'ask' | 'plan'
+  /** Opt-in Pro for hardest Agent turns. Default Flash. */
+  chatModel?: 'flash' | 'pro'
   /** Thread workspace snapshot when harness is on. */
   workspace?: {
     files: Array<{ id?: string; path: string; mime?: string; text?: string; updatedAt?: number }>
@@ -1142,6 +1150,7 @@ export async function streamDeepseekChat(
           : handlers.chatMode === 'agent'
             ? { chatMode: 'agent' }
             : null),
+        ...(handlers.chatModel === 'pro' ? { chatModel: 'pro' } : null),
         ...(handlers.harness === true && handlers.workspace?.files?.length
           ? { workspace: handlers.workspace }
           : null),

@@ -112,6 +112,7 @@ import {
   CHAT_AUTO_KEY,
   CHAT_EMPTY_SUGGESTIONS,
   CHAT_RICH_LAYOUT_KEY,
+  CHAT_PRO_KEY,
   CHAT_SEARCH_KEY,
   CHAT_THINK_KEY,
   clampChatWorkspacePanelWidth,
@@ -141,6 +142,7 @@ const SUGGESTIONS = CHAT_EMPTY_SUGGESTIONS
 const AUTO_KEY = CHAT_AUTO_KEY
 const THINK_KEY = CHAT_THINK_KEY
 const SEARCH_KEY = CHAT_SEARCH_KEY
+const PRO_KEY = CHAT_PRO_KEY
 const RICH_LAYOUT_KEY = CHAT_RICH_LAYOUT_KEY
 
 /** Stable empty list for the orphan-activeId fallback — a fresh `[]` each render
@@ -371,7 +373,12 @@ function SearchStepsList({ steps }: { steps: ChatSearchStep[] }) {
               ) : (
                 <span>{label}</span>
               )}
+              {step.siteIcon && /^https:\/\//i.test(step.siteIcon) ? (
+                <img className="ds-chat-source-fav" src={step.siteIcon} alt="" width={16} height={16} loading="lazy" />
+              ) : null}
               {step.siteName ? <span className="ds-chat-search-step-site">{step.siteName}</span> : null}
+              {step.publishedAt ? <span className="ds-chat-search-step-site">{step.publishedAt}</span> : null}
+              {step.snippet ? <span className="ds-chat-search-step-snippet">{step.snippet}</span> : null}
             </li>
           )
         })}
@@ -769,6 +776,9 @@ export function ChatPage() {
   autoOnRef.current = autoOn
   const [deepThink, setDeepThink] = useState(() => readFlag(THINK_KEY, true))
   const [searchOn, setSearchOn] = useState(() => readFlag(SEARCH_KEY, false))
+  const [proOn, setProOn] = useState(() => readFlag(PRO_KEY, false))
+  const proOnRef = useRef(proOn)
+  proOnRef.current = proOn
   const [richLayout, setRichLayout] = useState(() => readFlag(RICH_LAYOUT_KEY, false))
   const [harnessOn, setHarnessOn] = useState(() => readHarnessFlag(false))
   const [workspaceOpen, setWorkspaceOpen] = useState(() => readHarnessFlag(false))
@@ -1228,6 +1238,7 @@ export function ChatPage() {
           : undefined,
         fileIds,
         plugins: enabledPlugins,
+        chatModel: proOnRef.current ? 'pro' : 'flash',
         primaryLang: primaryLanguage,
         continueReply: Boolean(continueFromId),
         signal: controller.signal,
@@ -2118,6 +2129,21 @@ export function ChatPage() {
               </button>
               <button
                 type="button"
+                className={`ds-chat-toggle${proOn ? ' is-on' : ''}`}
+                aria-pressed={proOn}
+                title="Pro — deepseek-v4-pro for harder turns. Text-only; attachments are skipped. Default stays Flash."
+                onClick={() => {
+                  setProOn((v) => {
+                    const next = !v
+                    writeFlag(PRO_KEY, next)
+                    return next
+                  })
+                }}
+              >
+                Pro
+              </button>
+              <button
+                type="button"
                 className={`ds-chat-toggle${richLayout ? ' is-on' : ''}`}
                 aria-pressed={richLayout}
                 title="Rich layout — keep charts/figures when parsing PDF & Office uploads"
@@ -2294,6 +2320,11 @@ export function ChatPage() {
             />
             {skillSuggestions.length ? (
               <ChatSkillMenu skills={skillSuggestions} onPick={pickSkill} />
+            ) : null}
+            {proOn && pendingFiles.length ? (
+              <p className="ds-chat-pro-vision-warn" role="status">
+                Pro is text-only. Attachments stay listed here and are skipped on send. Turn Pro off to use Flash vision.
+              </p>
             ) : null}
             {pendingFiles.length ? (
               <ul className="ds-chat-attach-list">

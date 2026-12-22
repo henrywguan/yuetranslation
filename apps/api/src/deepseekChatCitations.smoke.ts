@@ -4,6 +4,7 @@ import {
   parseUrlCitationAnnotations,
   sourcesFromInlineCitations,
 } from './deepseekChatCitations.js'
+import { parseDeepseekChatSourceRow } from './deepseekChatSources.js'
 
 const parsed = parseUrlCitationAnnotations([
   {
@@ -60,5 +61,16 @@ const cjk = applyInlineCitationMarkers('你好世界', [
   { url: 'https://example.com/zh', title: 'ZH', startIndex: 0, endIndex: 2 },
 ])
 assert.equal(cjk.text, '你好[1]世界')
+
+const richCite = parseDeepseekChatSourceRow({
+  url: 'https://example.com/cite',
+  title: 'Cited',
+  snippet: 'Cited snippet',
+  site_icon: 'https://example.com/icon.png',
+  published_at: '2026-12-01',
+})
+assert.equal(richCite?.snippet, 'Cited snippet')
+assert.equal(richCite?.siteIcon, 'https://example.com/icon.png')
+assert.equal(richCite?.publishedAt, '2026-12-01')
 
 console.log('deepseekChatCitations.smoke: ok')

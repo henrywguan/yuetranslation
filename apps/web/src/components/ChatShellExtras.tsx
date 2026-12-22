@@ -12,6 +12,11 @@ function faviconForUrl(url: string): string {
   }
 }
 
+function sourceIcon(source: ChatSource): string {
+  if (source.siteIcon && /^https:\/\//i.test(source.siteIcon)) return source.siteIcon
+  return faviconForUrl(source.url)
+}
+
 export function ChatSourcesList({
   sources,
   defaultOpen = true,
@@ -35,7 +40,7 @@ export function ChatSourcesList({
       {open ? (
         <ol className="ds-chat-sources-list">
           {sources.map((s, i) => {
-            const fav = faviconForUrl(s.url)
+            const fav = sourceIcon(s)
             return (
               <li key={s.url}>
                 <a href={s.url} target="_blank" rel="noopener noreferrer">
@@ -44,7 +49,15 @@ export function ChatSourcesList({
                   ) : (
                     <span className="ds-chat-source-index">{i + 1}</span>
                   )}
-                  <span className="ds-chat-source-title">{s.title}</span>
+                  <span className="ds-chat-source-copy">
+                    <span className="ds-chat-source-title">{s.title}</span>
+                    {s.siteName || s.publishedAt ? (
+                      <span className="ds-chat-source-meta">
+                        {[s.siteName, s.publishedAt].filter(Boolean).join(' · ')}
+                      </span>
+                    ) : null}
+                    {s.snippet ? <span className="ds-chat-source-snippet">{s.snippet}</span> : null}
+                  </span>
                 </a>
               </li>
             )

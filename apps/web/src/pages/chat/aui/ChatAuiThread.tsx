@@ -150,18 +150,29 @@ const FALLBACK_PLUGINS = [
 function useMessageSources(): ChatSource[] {
   const cacheRef = useRef<{ key: string; value: ChatSource[] }>({ key: '', value: EMPTY_SOURCES })
   return useAuiState((s) => {
+    const custom = s.message.metadata?.custom as { sources?: ChatSource[] } | undefined
+    const rich = Array.isArray(custom?.sources) ? custom.sources : null
     const content = s.message.content
-    if (!Array.isArray(content)) return EMPTY_SOURCES
     const out: ChatSource[] = []
-    for (const part of content) {
-      if (part.type !== 'source') continue
-      if (part.sourceType !== 'url') continue
-      const url = typeof part.url === 'string' ? part.url : ''
-      if (!url) continue
-      out.push({ url, title: (part.title || url).trim() || url })
+    if (rich?.length) {
+      for (const row of rich) {
+        const url = typeof row?.url === 'string' ? row.url : ''
+        if (!url) continue
+        out.push(row)
+      }
+    } else if (Array.isArray(content)) {
+      for (const part of content) {
+        if (part.type !== 'source') continue
+        if (part.sourceType !== 'url') continue
+        const url = typeof part.url === 'string' ? part.url : ''
+        if (!url) continue
+        out.push({ url, title: (part.title || url).trim() || url })
+      }
     }
     if (!out.length) return EMPTY_SOURCES
-    const key = out.map((x) => `${x.url}\0${x.title || ''}`).join('\n')
+    const key = out
+      .map((x) => `${x.url}\0${x.title || ''}\0${x.snippet || ''}\0${x.siteIcon || ''}\0${x.publishedAt || ''}`)
+      .join('\n')
     if (cacheRef.current.key === key) return cacheRef.current.value
     cacheRef.current = { key, value: out }
     return out
@@ -347,6 +358,9 @@ function ToolActivityCards() {
                 <span className="aui-harness-trace-kind">{step.kind}</span>
                 {step.queries?.length ? <span>{step.queries.join(' · ')}</span> : null}
                 {step.title || step.url ? <span>{step.title || step.url}</span> : null}
+                {step.siteName || step.publishedAt ? (
+                  <span>{[step.siteName, step.publishedAt].filter(Boolean).join(' · ')}</span>
+                ) : null}
                 {step.snippet ? <span className="aui-harness-trace-snip">{step.snippet}</span> : null}
               </li>
             ))}
@@ -674,6 +688,8 @@ function ComposerChrome({
     setDeepThink,
     searchOn,
     setSearchOn,
+    proOn,
+    setProOn,
     composerMode,
     setComposerMode,
     buildFromPlan,
@@ -1040,6 +1056,20 @@ function ComposerChrome({
           </button>
           <button
             type="button"
+            className={`aui-toggle${proOn && composerMode === 'agent' ? ' is-on' : ''}`}
+            aria-pressed={proOn && composerMode === 'agent'}
+            disabled={busy || composerMode !== 'agent'}
+            title={
+              composerMode !== 'agent'
+                ? 'Pro is available in Agent mode'
+                : 'Pro — deepseek-v4-pro for harder Agent turns. Text-only; attachments are skipped. Default stays Flash.'
+            }
+            onClick={() => setProOn(!proOn)}
+          >
+            Pro
+          </button>
+          <button
+            type="button"
             className={`aui-toggle${richLayout ? ' is-on' : ''}`}
             aria-pressed={richLayout}
             disabled={busy}
@@ -1150,6 +1180,12 @@ function ComposerChrome({
 
       {skillSuggestions.length ? (
         <ChatSkillMenu skills={skillSuggestions} onPick={pickSkill} />
+      ) : null}
+
+      {proOn && composerMode === 'agent' && pendingFiles.length ? (
+        <p className="aui-pro-vision-warn" role="status">
+          Pro is text-only. Attachments stay listed here and are skipped on send. Turn Pro off to use Flash vision.
+        </p>
       ) : null}
 
       {pendingFiles.length ? (

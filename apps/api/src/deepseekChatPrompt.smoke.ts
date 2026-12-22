@@ -40,8 +40,24 @@ function escapeRegExp(value: string): string {
 }
 
 assert.match(formatChatModelIdentityBlock('deepseek-flash'), /Active model id: deepseek-flash\./)
+assert.match(formatChatModelIdentityBlock('deepseek-flash'), /V4\.1-Flash-1214/)
+assert.match(formatChatModelIdentityBlock('deepseek-flash'), /alias deepseek-flash/)
 assert.match(formatChatModelIdentityBlock('  custom-from-YUE_CHAT_MODEL  '), /Active model id: custom-from-YUE_CHAT_MODEL\./)
 assert.match(formatChatModelIdentityBlock('deepseek-v4-pro'), /Active model id: deepseek-v4-pro\./)
+assert.match(formatChatModelIdentityBlock('deepseek-v4-pro'), /text-only/)
+assert.doesNotMatch(
+  formatChatModelIdentityBlock('custom-from-YUE_CHAT_MODEL'),
+  /V4\.1-Flash-1214/,
+  'Dated Flash marketing name only when the live id is deepseek-flash',
+)
+assert.match(
+  buildDeepseekChatSystem({ now: fixed, mode: 'tools', chatModelId: 'deepseek-v4-pro' }),
+  /Active model id: deepseek-v4-pro\./,
+)
+assert.match(
+  buildDeepseekChatSystem({ now: fixed, mode: 'tools', visionSkipped: true }),
+  /attachments were skipped/i,
+)
 assert.equal(formatChatModelIdentityBlock('   ').includes('unconfigured'), true)
 assert.match(system, new RegExp(`Active model id: ${escapeRegExp(env.chatModel)}\\.`))
 assert.match(system, /get_chat_model/)
@@ -234,6 +250,9 @@ const browserOn = buildDeepseekChatSystem({
   searchEnabled: true,
 })
 assert.match(browserOn, /agent_browser_open/)
+assert.match(browserOn, /agent_browser_type/)
+assert.match(browserOn, /agent_browser_fill/)
+assert.match(browserOn, /agent_browser_scroll/)
 assert.match(browserOn, /deepseek_web_search/)
 assert.match(browserOn, /No stealth/)
 assert.doesNotMatch(

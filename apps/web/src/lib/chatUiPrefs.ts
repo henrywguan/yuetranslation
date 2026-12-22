@@ -11,6 +11,8 @@ export const CHAT_MODE_KEY = 'yue-deepseek-chat-mode-v1'
 export const CHAT_AUTO_KEY = 'yue-deepseek-chat-auto-v1'
 export const CHAT_THINK_KEY = 'yue-deepseek-chat-deepthink-v1'
 export const CHAT_SEARCH_KEY = 'yue-deepseek-chat-search-v1'
+/** Opt-in Pro model for Agent turns. Default off — Flash stays the default. */
+export const CHAT_PRO_KEY = 'yue-deepseek-chat-pro-v1'
 export const CHAT_RICH_LAYOUT_KEY = 'yue-deepseek-chat-rich-layout-v1'
 export const CHAT_PLUGINS_KEY = 'yue-deepseek-chat-plugins-v1'
 /** Composer Tools row expand/collapse (DeepThink / Search / Harness / …). */

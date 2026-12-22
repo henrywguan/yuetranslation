@@ -83,6 +83,7 @@ export function convertChatMessage(
       custom: {
         thoughtMs: message.thoughtMs,
         searchSteps: message.searchSteps,
+        sources: message.sources,
         alternates: message.alternates,
         activeAlternate: message.activeAlternate,
       },

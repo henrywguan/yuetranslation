@@ -11,6 +11,7 @@ import {
   CHAT_INBOX_SIDEBAR_WIDTH_MIN,
   CHAT_LIVE_REASONING_KEEP,
   CHAT_MODE_KEY,
+  CHAT_PRO_KEY,
   CHAT_SEARCH_KEY,
   CHAT_THINK_KEY,
   CHAT_WORKSPACE_ACTIVE_TAB_KEY,
@@ -44,6 +45,7 @@ import {
 
 assert.equal(CHAT_THINK_KEY, 'yue-deepseek-chat-deepthink-v1')
 assert.equal(CHAT_SEARCH_KEY, 'yue-deepseek-chat-search-v1')
+assert.equal(CHAT_PRO_KEY, 'yue-deepseek-chat-pro-v1')
 assert.equal(CHAT_MODE_KEY, 'yue-deepseek-chat-mode-v1')
 assert.equal(CHAT_INBOX_SIDEBAR_WIDTH_KEY, 'yue-chat-inbox-sidebar-w-v1')
 assert.equal(CHAT_INBOX_COMPANION_OPEN_KEY, 'yue-chat-inbox-companion-open-v1')

@@ -140,6 +140,7 @@ import {
 } from '../../../lib/chatSchedule'
 import {
   CHAT_AUTO_KEY,
+  CHAT_PRO_KEY,
   CHAT_RICH_LAYOUT_KEY,
   CHAT_SEARCH_KEY,
   CHAT_THINK_KEY,
@@ -217,6 +218,9 @@ export type ChatAuiSession = {
   setDeepThink: (on: boolean) => void
   searchOn: boolean
   setSearchOn: (on: boolean) => void
+  /** Opt-in Pro model for Agent turns. Default off. */
+  proOn: boolean
+  setProOn: (on: boolean) => void
   /** Agent / Ask / Plan — persisted; DeepThink/Search stay capability toggles. */
   composerMode: ChatComposerMode
   setComposerMode: (mode: ChatComposerMode) => void
@@ -354,6 +358,9 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
   autoOnRef.current = autoOn
   const [deepThink, setDeepThinkState] = useState(() => readChatFlag(CHAT_THINK_KEY, true))
   const [searchOn, setSearchOnState] = useState(() => readChatFlag(CHAT_SEARCH_KEY, false))
+  const [proOn, setProOnState] = useState(() => readChatFlag(CHAT_PRO_KEY, false))
+  const proOnRef = useRef(proOn)
+  proOnRef.current = proOn
   const [composerMode, setComposerModeState] = useState<ChatComposerMode>(() =>
     readChatComposerMode('agent'),
   )
@@ -807,6 +814,11 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
     writeChatFlag(CHAT_AUTO_KEY, false)
     setSearchOnState(on)
     writeChatFlag(CHAT_SEARCH_KEY, on)
+  }, [])
+
+  const setProOn = useCallback((on: boolean) => {
+    setProOnState(on)
+    writeChatFlag(CHAT_PRO_KEY, on)
   }, [])
 
   const setComposerMode = useCallback((mode: ChatComposerMode) => {
@@ -1465,6 +1477,8 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
           search: autoOnRef.current ? 'auto' : searchOn,
           harness: harnessOnRef.current,
           chatMode: composerModeRef.current,
+          chatModel:
+            composerModeRef.current === 'agent' && proOnRef.current ? 'pro' : 'flash',
           workspace: harnessOnRef.current
             ? workspaceWirePayload(thread.workspace)
             : undefined,
@@ -2735,6 +2749,8 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       setDeepThink,
       searchOn,
       setSearchOn,
+      proOn,
+      setProOn,
       composerMode,
       setComposerMode,
       buildFromPlan,
@@ -2861,6 +2877,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       reviewActivity,
       reviewOpen,
       richLayout,
+      proOn,
       searchOn,
       searching,
       searchingAuto,
@@ -2871,6 +2888,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       setDeepThink,
       setHarnessOn,
       setRichLayout,
+      setProOn,
       setSearchOn,
       startNewChat,
       stopGeneration,

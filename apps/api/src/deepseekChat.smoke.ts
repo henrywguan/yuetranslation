@@ -15,6 +15,9 @@ import {
   DeepseekChatBodySchema,
   recentDeepseekChatMessages,
   resolveDeepseekChatReasoningEffort,
+  resolveDeepseekChatTurnModel,
+  deepseekChatModelIsTextOnly,
+  DEEPSEEK_CHAT_PRO_MODEL,
   type DeepseekChatMessage,
 } from './deepseekChat.js'
 import {
@@ -132,6 +135,29 @@ const ok = DeepseekChatBodySchema.safeParse({
 assert.equal(ok.success, true)
 assert.equal(ok.data?.search, true)
 assert.equal(ok.data?.timeZone, 'America/Los_Angeles')
+
+const proBody = DeepseekChatBodySchema.safeParse({
+  messages: [{ role: 'user', content: 'Hard proof' }],
+  chatMode: 'agent',
+  chatModel: 'pro',
+})
+assert.equal(proBody.success, true)
+assert.equal(proBody.data?.chatModel, 'pro')
+assert.equal(
+  DeepseekChatBodySchema.safeParse({
+    messages: [{ role: 'user', content: 'Nope' }],
+    chatModel: 'deepseek-v4-pro',
+  }).success,
+  false,
+  'Clients cannot inject an arbitrary model id',
+)
+assert.equal(deepseekChatModelIsTextOnly(DEEPSEEK_CHAT_PRO_MODEL), true)
+assert.equal(deepseekChatModelIsTextOnly('deepseek-flash'), false)
+assert.equal(
+  resolveDeepseekChatTurnModel({ chatMode: 'ask', chatModel: 'pro' }),
+  resolveDeepseekChatTurnModel({ chatMode: 'ask' }),
+  'Ask ignores Pro opt-in',
+)
 
 const harnessBody = DeepseekChatBodySchema.safeParse({
   messages: [{ role: 'user', content: 'Note this' }],

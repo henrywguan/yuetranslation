@@ -27,6 +27,7 @@ export type DeepseekChatAgentOptions = {
   chatMode?: 'agent' | 'ask' | 'plan'
   prompt: DeepseekChatPromptContext
   signal?: AbortSignal
+  chatModelId?: string
 }
 
 type ToolCall = {
@@ -42,12 +43,12 @@ type AssistantToolMessage = {
   tool_calls?: ToolCall[]
 }
 
-function chatBaseParams(opts: DeepseekChatLlmExtrasOpts) {
+function chatBaseParams(opts: DeepseekChatLlmExtrasOpts, modelId = deepseekChatModel()) {
   const thinkingEnabled = opts.thinkingEnabled !== false
   const thinking = deepseekChatUsesThinking() && thinkingEnabled
   const extrasOpts: DeepseekChatLlmExtrasOpts = { ...opts, thinkingEnabled }
   return {
-    model: deepseekChatModel(),
+    model: modelId,
     ...(thinking ? {} : { temperature: 0.7 as const }),
     max_tokens: deepseekChatMaxTokens(extrasOpts),
     ...deepseekChatLlmExtras(extrasOpts),
@@ -102,7 +103,8 @@ export async function* streamDeepseekChatAgent(
     | { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; tool_call_id?: string }
     | AssistantToolMessage
 
-  const msgs: Msg[] = seedMessages(messages, { ...opts.prompt, mode: 'tools' })
+  const chatModelId = String(opts.chatModelId || opts.prompt.chatModelId || deepseekChatModel()).trim() || deepseekChatModel()
+  const msgs: Msg[] = seedMessages(messages, { ...opts.prompt, mode: 'tools', chatModelId })
 
   let announcedThinking = false
   for (let round = 0; round < DEEPSEEK_CHAT_MAX_TOOL_ROUNDS; round += 1) {
@@ -114,7 +116,7 @@ export async function* streamDeepseekChatAgent(
 
     const completion = await client.chat.completions.create(
       {
-        ...chatBaseParams(llmExtrasOpts),
+        ...chatBaseParams(llmExtrasOpts, chatModelId),
         stream: false,
         messages: msgs as never,
         ...(useTools ? { tools: DEEPSEEK_CHAT_TOOLS, tool_choice: 'auto' as const } : {}),
@@ -158,6 +160,7 @@ export async function* streamDeepseekChatAgent(
         const args = call.function?.arguments || '{}'
         const result = await executeDeepseekChatTool(name, args, {
           ...opts.prompt,
+          chatModelId,
           signal: opts.signal,
         })
         msgs.push({
@@ -182,7 +185,7 @@ export async function* streamDeepseekChatAgent(
   // Cap exceeded — one final answer without tools.
   const stream = (await client.chat.completions.create(
     {
-      ...chatBaseParams(llmExtrasOpts),
+      ...chatBaseParams(llmExtrasOpts, chatModelId),
       stream: true,
       messages: msgs as never,
     } as never,
@@ -220,7 +223,7 @@ export async function generateDeepseekChatAgentReply(
   if (!reply.trim()) throw new Error('Empty model reply.')
   return {
     reply: reply.trim(),
-    model: deepseekChatModel(),
+    model: String(opts.chatModelId || opts.prompt.chatModelId || deepseekChatModel()),
     reasoning: reasoning.trim() || undefined,
   }
 }

@@ -18,10 +18,13 @@ assert.ok(DEEPSEEK_CHAT_TOOLS.some((t) => t.function.name === 'get_date'))
 assert.deepEqual(chatModelIdentityPayload('deepseek-flash'), {
   model: 'deepseek-flash',
   surface: '#/chat',
+  servedAs: 'DeepSeek-V4.1-Flash-1214',
+  note: 'API id may echo the alias deepseek-flash. Quote the model field exactly.',
 })
 assert.deepEqual(chatModelIdentityPayload('  deepseek-v4-pro  '), {
   model: 'deepseek-v4-pro',
   surface: '#/chat',
+  note: 'This Pro model is text-only.',
 })
 assert.equal(chatModelIdentityPayload('   ').model, 'unconfigured')
 assert.doesNotMatch(
@@ -52,6 +55,10 @@ assert.equal(identity.model, env.chatModel)
 assert.equal(identity.surface, '#/chat')
 assert.ok(identity.model.length > 0)
 assert.notEqual(identity.model, 'unconfigured')
+const turnIdentity = JSON.parse(
+  await executeDeepseekChatTool('get_chat_model', '{}', { chatModelId: 'deepseek-v4-pro' }),
+) as { model: string }
+assert.equal(turnIdentity.model, 'deepseek-v4-pro', 'get_chat_model reports the turn model, not a stale process default')
 
 const fixed = new Date('2026-11-05T20:00:00.000Z')
 const dateJson = await executeDeepseekChatTool('get_date', '{}', {

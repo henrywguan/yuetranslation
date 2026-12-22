@@ -11,6 +11,7 @@ import type { AuthedRequest } from './auth.js'
 import { generateDeepseekChatAgentReply, streamDeepseekChatAgent } from './deepseekChatAgent.js'
 import {
   deepseekChatModel,
+  resolveDeepseekChatTurnModel,
   DeepseekChatBodySchema,
   deepseekChatPayloadMessage,
   deepseekChatPayloadReason,
@@ -78,13 +79,15 @@ async function* chatStreamEvents(
   projectAgents?: import('./deepseekChatProject.js').ProjectAgentWire[],
   chatMode: 'agent' | 'ask' | 'plan' = 'agent',
   thinkingAuto = false,
+  chatModelId = deepseekChatModel(),
 ): AsyncGenerator<
+
   | { kind: 'thinking' }
   | { kind: 'searching' }
   | { kind: 'reasoning'; text: string }
   | { kind: 'delta'; text: string }
   | { kind: 'content_replace'; text: string }
-  | { kind: 'sources'; sources: { url: string; title: string }[] }
+  | { kind: 'sources'; sources: import('./deepseekChatSources.js').DeepseekChatSource[] }
   | { kind: 'search_step'; step: unknown }
   | { kind: 'title'; title: string }
   | { kind: 'image'; url: string; prompt: string; id: string }
@@ -103,7 +106,8 @@ async function* chatStreamEvents(
       searchEnabled,
       harnessEnabled,
       chatMode,
-      prompt: { ...prompt, searchEnabled, harnessEnabled, sandboxSessionId, chatMode },
+      prompt: { ...prompt, searchEnabled, harnessEnabled, sandboxSessionId, chatMode, chatModelId },
+      chatModelId,
       signal,
       fileIds,
       plugins,
@@ -142,8 +146,9 @@ async function* chatStreamEvents(
           mode: 'search',
           searchEnabled: true,
           chatMode,
+          chatModelId,
         },
-        { thinkingAuto, chatMode },
+        { thinkingAuto, chatMode, modelId: chatModelId },
       )
       return
     } catch (err) {
@@ -159,7 +164,8 @@ async function* chatStreamEvents(
     thinkingEnabled,
     thinkingAuto,
     chatMode,
-    prompt: { ...prompt, mode: 'tools', searchEnabled: false, chatMode },
+    prompt: { ...prompt, mode: 'tools', searchEnabled: false, chatMode, chatModelId },
+    chatModelId,
     signal,
   })
 }
@@ -224,6 +230,10 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
     parsed.data.chatMode === 'ask' || parsed.data.chatMode === 'plan'
       ? parsed.data.chatMode
       : 'agent'
+  const chatModelId = resolveDeepseekChatTurnModel({
+    chatMode,
+    chatModel: parsed.data.chatModel,
+  })
   const workspaceFiles = harnessEnabled
     ? (parsed.data.workspace?.files || []).map((f) => ({
         id: f.id || `ws_${f.path}`,
@@ -248,6 +258,7 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
     searchEnabled,
     harnessEnabled,
     chatMode,
+    chatModelId,
     inboxRole: parsed.data.inboxRole,
     projectMemory: parsed.data.projectMemory,
     sandboxSessionId,
@@ -269,6 +280,7 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
             searchEnabled,
             harnessEnabled,
             chatMode,
+            chatModelId,
             prompt: promptBase,
             fileIds,
             plugins,
@@ -300,7 +312,8 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
           thinkingEnabled,
           thinkingAuto,
           chatMode,
-          prompt: { ...promptBase, mode: 'tools', searchEnabled: false, chatMode },
+          prompt: { ...promptBase, mode: 'tools', searchEnabled: false, chatMode, chatModelId },
+          chatModelId,
         })
         recordChatCallerTurn(caller)
         res.json({ ok: true, reply, model, reasoning: reasoning || undefined })
@@ -360,6 +373,7 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
         projectAgents,
         chatMode,
         thinkingAuto,
+        chatModelId,
       )) {
         if (upstream.signal.aborted || res.writableEnded) break
         if (event.kind === 'thinking') {
@@ -482,7 +496,7 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
         }
       }
       recordChatCallerTurn(caller)
-      writeSse(res, `data: ${JSON.stringify({ done: true, model: deepseekChatModel() })}\n\n`)
+      writeSse(res, `data: ${JSON.stringify({ done: true, model: chatModelId })}\n\n`)
       writeSse(res, 'data: [DONE]\n\n')
       res.end()
     } finally {
