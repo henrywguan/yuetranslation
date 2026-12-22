@@ -56,10 +56,6 @@ export function setChatDeepAvatarTtsPlaying(playing: boolean) {
   emit()
 }
 
-export function getChatDeepAvatarSignals(): ChatDeepAvatarSignals {
-  return state
-}
-
 export function useChatDeepAvatarSignals(): ChatDeepAvatarSignals {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

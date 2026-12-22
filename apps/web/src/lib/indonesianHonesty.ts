@@ -20,10 +20,6 @@ const FORMAL_PRONOUN =
 const CASUAL_PARTICLE =
   /(^|[^\p{L}])(dong|deh|sih|nih|yah|lah|kok|banget|nggak|gak|aja|doang)(?=[^\p{L}]|$)/iu
 
-export function indonesianBareWord(word: string): string {
-  return word.trim().replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g, '')
-}
-
 /** Heuristic register cue from Indonesian surface forms. */
 export function detectIndonesianRegisterCue(text: string): IndonesianRegisterCue | null {
   const t = text.trim()

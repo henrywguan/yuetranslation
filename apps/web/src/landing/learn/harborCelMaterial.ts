@@ -227,27 +227,3 @@ export function applyHarborCelToObject(root: THREE.Object3D, cloneMaterials = tr
   return n
 }
 
-/** Tune rim at runtime (day vs night Harbor lighting). */
-export function setHarborCelRim(
-  mat: THREE.Material,
-  strength: number,
-  color?: THREE.ColorRepresentation,
-): void {
-  const u = mat.userData.harborCelUniforms as CelUniforms | undefined
-  if (!u) return
-  u.uRimStrength.value = strength
-  if (color != null) u.uRimColor.value.set(color)
-}
-
-/** Night: stronger cool rim so silhouettes pop against dark water. */
-export function applyHarborCelNightRim(root: THREE.Object3D, night: boolean): void {
-  root.traverse((o) => {
-    const mesh = o as THREE.Mesh
-    if (!mesh.isMesh) return
-    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-    for (const m of mats) {
-      if (!m) continue
-      setHarborCelRim(m, night ? 0.62 : HARBOR_CEL_RIM_STRENGTH, night ? 0x8ec8ff : HARBOR_CEL_RIM_COLOR)
-    }
-  })
-}

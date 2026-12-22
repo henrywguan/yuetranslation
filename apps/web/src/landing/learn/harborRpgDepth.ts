@@ -4,7 +4,6 @@
  */
 import {
   HARBOR_RPG_MONSTER_KINDS,
-  HARBOR_RPG_ZONES,
   isHarborRpgZoneId,
   type HarborRpgMonsterKind,
   type HarborRpgZoneId,
@@ -214,13 +213,3 @@ export function sanitizeWorldClaims(raw: unknown): string[] {
   return out
 }
 
-export function clipFinite(n: unknown, min: number, max: number, fallback: number): number {
-  if (typeof n !== 'number' || !Number.isFinite(n)) return fallback
-  return Math.min(max, Math.max(min, Math.floor(n)))
-}
-
-export function knownZone(raw: unknown): HarborRpgZoneId | null {
-  return typeof raw === 'string' && (HARBOR_RPG_ZONES as readonly string[]).includes(raw)
-    ? (raw as HarborRpgZoneId)
-    : null
-}

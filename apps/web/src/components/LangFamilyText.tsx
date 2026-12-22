@@ -107,7 +107,7 @@ function FamilyLine({ detail, text, className, onActivate, activateLabel }: Comm
 }
 
 /** Telugu / Gujarati / Kannada / Malayalam / Marathi / Punjabi / Odia / Sinhala / Nepali / Assamese — native script on compact; Details add ISO 15919 + address + honesty. */
-export function IndicText({ lang, ...props }: CommonProps & { lang: IndicLang }) {
+function IndicText({ lang, ...props }: CommonProps & { lang: IndicLang }) {
   const trimmed = props.text.trim()
   if (!trimmed) return props.placeholder ? <>{props.placeholder}</> : null
   const reading = props.showDetail ? romanizeIndicIso15919(trimmed, lang) : null
@@ -123,7 +123,7 @@ export function IndicText({ lang, ...props }: CommonProps & { lang: IndicLang })
 }
 
 /** Polish … Afrikaans plus Batch 4 Latin langs (et lv lt ga cy eu gl mt is bs sq zu so) — orthography only; Details add address + honesty. */
-export function EuroText({ lang, ...props }: CommonProps & { lang: EuroLang }) {
+function EuroText({ lang, ...props }: CommonProps & { lang: EuroLang }) {
   const trimmed = props.text.trim()
   if (!trimmed) return props.placeholder ? <>{props.placeholder}</> : null
   const detail: Detail = {
@@ -138,7 +138,7 @@ export function EuroText({ lang, ...props }: CommonProps & { lang: EuroLang }) {
 }
 
 /** Russian / Ukrainian / Kazakh / Bulgarian / Serbian / Macedonian / Mongolian — Cyrillic only on compact; Details add Latin reading (not Serbian) + address chips + honesty. */
-export function CyrillicText({ lang, ...props }: CommonProps & { lang: CyrillicLang }) {
+function CyrillicText({ lang, ...props }: CommonProps & { lang: CyrillicLang }) {
   const trimmed = props.text.trim()
   if (!trimmed) return props.placeholder ? <>{props.placeholder}</> : null
   const reading = props.showDetail ? romanizeCyrillic(trimmed, lang) : null
@@ -154,7 +154,7 @@ export function CyrillicText({ lang, ...props }: CommonProps & { lang: CyrillicL
 }
 
 /** Hebrew / Persian / Urdu / Pashto — RTL native script (Arabic-style chrome); Details add honesty + address. */
-export function RtlText({ lang, ...props }: CommonProps & { lang: RtlFamilyLang }) {
+function RtlText({ lang, ...props }: CommonProps & { lang: RtlFamilyLang }) {
   const trimmed = props.text.trim()
   if (!trimmed) return props.placeholder ? <>{props.placeholder}</> : null
   const detail: Detail = {
@@ -169,7 +169,7 @@ export function RtlText({ lang, ...props }: CommonProps & { lang: RtlFamilyLang 
 }
 
 /** Armenian / Georgian / Amharic — own-alphabet native script on compact; Details add address + honesty (no Latin reading). */
-export function ScriptText({ lang, ...props }: CommonProps & { lang: ScriptFamilyLang }) {
+function ScriptText({ lang, ...props }: CommonProps & { lang: ScriptFamilyLang }) {
   const trimmed = props.text.trim()
   if (!trimmed) return props.placeholder ? <>{props.placeholder}</> : null
   const detail: Detail = {

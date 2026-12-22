@@ -23,10 +23,6 @@ const KRAMA_CUE =
 /** Full phrase often taught as krama thanks. */
 const KRAMA_PHRASE = /\bmatur\s+nuwun\b/iu
 
-export function javaneseBareWord(word: string): string {
-  return word.trim().replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g, '')
-}
-
 /** Heuristic undha-usuk cue from Latin Javanese surface forms. */
 export function detectJavaneseSpeechLevel(text: string): JavaneseSpeechLevel | null {
   const t = text.trim()

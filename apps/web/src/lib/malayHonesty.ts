@@ -20,10 +20,6 @@ const FORMAL_PRONOUN =
 const CASUAL_PARTICLE =
   /(^|[^\p{L}])(lah|je|kan|kot|bah|wei|weh|ni|tu|ah|eh|meh|tak|takde|jom)(?=[^\p{L}]|$)/iu
 
-export function malayBareWord(word: string): string {
-  return word.trim().replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g, '')
-}
-
 /** Heuristic register cue from Malay surface forms. */
 export function detectMalayRegisterCue(text: string): MalayRegisterCue | null {
   const t = text.trim()

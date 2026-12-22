@@ -13,7 +13,7 @@ export function planLabel(plan: string): Bi {
   return ui.planGuest
 }
 
-export function voiceCopy(entitlement: Entitlement): Bi {
+function voiceCopy(entitlement: Entitlement): Bi {
   const unlimited = Boolean(
     entitlement.ttsUnlimited || entitlement.plan === 'family' || entitlement.plan === 'business',
   )
@@ -27,7 +27,7 @@ export function liveCopy(entitlement: Entitlement): Bi {
   return ui.liveUsedRemaining(formatExactDuration(used), formatExactDuration(left))
 }
 
-export function cameraCopy(entitlement: Entitlement): Bi {
+function cameraCopy(entitlement: Entitlement): Bi {
   const unlimited = Boolean(entitlement.cameraUnlimited)
   const used = entitlement.usage.cameraTranslateCount ?? 0
   if (unlimited) return ui.camScansUsedUnlimited(String(used))

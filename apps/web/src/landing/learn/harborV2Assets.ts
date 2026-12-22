@@ -11,8 +11,6 @@ import { HARBOR_V2_IOS_SKIP_PRELOAD, isHarborConstrainedGpu } from './harborIosG
 /** Master switch — when true, river prefers GLB kits over hqBox craft. */
 export const HARBOR_V2_MESH_ONLY = true
 
-export const HARBOR_V2_PUBLIC_ROOT = '/assets/harbor-quest/v2'
-
 export type HarborV2AssetId =
   | 'canoe'
   | 'pier-module'
@@ -212,10 +210,6 @@ export function mountHarborV2Asset(
     opts.onReady?.(g)
   })
   return placeholder
-}
-
-export function isHarborV2AssetReady(id: HarborV2AssetId): boolean {
-  return Boolean(ready.get(id))
 }
 
 /** True when chunk/voyage dispose must not free this GPU buffer (shared GLB / grass / contact shadow). */

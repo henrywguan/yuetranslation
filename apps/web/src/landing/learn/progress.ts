@@ -18,7 +18,6 @@ import { sanitizeHarborFishingBag, type HarborFishingBag } from './harborFishing
 import type { HarborRpgEquippedLooks } from './harborRpgLooks'
 import {
   createHarborRpgCharacter,
-  HARBOR_RPG_DUMMY_GOLD,
   HARBOR_RPG_MAX_CHARS,
   HARBOR_RPG_SHRINE_XP,
   addRpgInventoryItem,
@@ -251,16 +250,6 @@ export function claimHarborRpgShrine(): HarborProgress {
   const mult = rpgXpMultiplier(bag)
   bag.xp = Math.min(50_000_000, bag.xp + HARBOR_RPG_SHRINE_XP * mult)
   bag.shrineClaims += 1
-  return commit({ ...p, rpg: bag, lastSavedAt: Date.now() })
-}
-
-/** Soft training-dummy hit — client gold only. */
-export function hitHarborRpgDummy(): HarborProgress {
-  const p = read()
-  const bag = sanitizeHarborRpgBag(p.rpg)
-  const mult = rpgCreditMultiplier(bag)
-  bag.gold = Math.min(10_000_000, bag.gold + HARBOR_RPG_DUMMY_GOLD * mult)
-  bag.dummyKills += 1
   return commit({ ...p, rpg: bag, lastSavedAt: Date.now() })
 }
 

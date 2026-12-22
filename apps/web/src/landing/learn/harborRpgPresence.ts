@@ -8,7 +8,6 @@ import type { HarborRpgZoneId } from './harborRpgData'
 import type { HarborRpgLootDrop } from './harborRpgCombat'
 import type { HarborRpgMarketListing } from './harborRpgProfessions'
 import {
-  createRpgParty,
   sanitizeRpgLootRoll,
   sanitizeRpgPartyInvite,
   sanitizeRpgPartyState,
@@ -477,10 +476,6 @@ export function startHarborRpgPresence(opts: {
       await supabase.removeChannel(channel)
     },
   }
-}
-
-export function bootstrapLocalParty(leaderId: string, leaderName: string): HarborRpgPartyState {
-  return createRpgParty(leaderId, leaderName)
 }
 
 export type { HarborRpgLootDrop }

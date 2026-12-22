@@ -815,8 +815,6 @@ export const LIFE_BOOK_LEVELS: HarborLevel[] = LIFE_BOOK_UNITS.flatMap((u) =>
   u.lessons.map((lesson) => levelFromLesson(u, lesson, lesson.lesson)),
 )
 
-export const LIFE_BOOK_LEVEL_COUNT = LIFE_BOOK_LEVELS.length
-
 /** Pier-chart shelf meta for the Cantonese Life 1 book (Units 1–11). */
 export const LIFE_BOOK_SHELF = {
   title: { en: 'Cantonese Life 1', zh: '生活粵語 1' } as LearnLine,

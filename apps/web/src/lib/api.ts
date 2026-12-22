@@ -1390,16 +1390,6 @@ export async function fetchDeepseekChatPlugins(): Promise<{
   }
 }
 
-/** Masked BYOK hints (never raw secrets). */
-export async function fetchDeepseekChatPluginKeys(): Promise<
-  Record<DeepseekChatPluginKeyId, DeepseekChatPluginKeyHint>
-> {
-  const res = await apiFetch('/chat/plugin-keys')
-  if (!res.ok) await throwApiError(res, 'Failed to load plugin keys')
-  const data = (await res.json()) as { keys?: Record<string, DeepseekChatPluginKeyHint> }
-  return mergePluginKeyHints(data.keys)
-}
-
 /** Save / clear per-user plugin API keys (encrypted on the server). */
 export async function saveDeepseekChatPluginKeys(opts: {
   keys?: Partial<Record<DeepseekChatPluginKeyId, string>>
@@ -1556,27 +1546,6 @@ export async function cloneChatGithubRepo(opts: {
   }
   if (!res.ok) await throwApiError(res, 'Clone failed')
   return (await res.json()) as { ok: boolean; repo: string; suggestedBranch?: string }
-}
-
-export async function openChatGithubPr(opts: {
-  repo: string
-  title: string
-  head: string
-  base?: string
-  body?: string
-}): Promise<{ number: number; htmlUrl: string; title: string }> {
-  const res = await apiFetch('/chat/github/pr', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(opts),
-  })
-  if (res.status === 501) {
-    const data = (await res.json()) as { message?: string }
-    throw new Error(data.message || 'GitHub App not configured')
-  }
-  if (!res.ok) await throwApiError(res, 'Open PR failed')
-  const data = (await res.json()) as { pr: { number: number; htmlUrl: string; title: string } }
-  return data.pr
 }
 
 export type ChatGithubPrChecks = {

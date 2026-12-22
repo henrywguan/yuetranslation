@@ -138,10 +138,6 @@ export function setChatHomescreenPathLatch(on: boolean): void {
   syncPwaInstallPathname(onChat || on ? 'chat' : 'app')
 }
 
-export function isChatHomescreenPathLatch(): boolean {
-  return chatHomescreenPathLatch
-}
-
 /** Sync document install surface to `app` or `chat` based on the current route. */
 export function syncPwaManifestLink(variant: PwaManifestVariant): void {
   if (typeof document === 'undefined') return
@@ -167,8 +163,4 @@ export function syncPwaManifestLink(variant: PwaManifestVariant): void {
 
 export function pwaManifestVariantForRoute(route: string): PwaManifestVariant {
   return route === 'chat' ? 'chat' : 'app'
-}
-
-export function getActivePwaManifestVariant(): PwaManifestVariant | null {
-  return activeVariant
 }

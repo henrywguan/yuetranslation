@@ -683,15 +683,6 @@ export function stopHarborAmbient(): void {
   }
 }
 
-export function setHarborAmbientWeather(next: HarborWeather): void {
-  if (weather === next) return
-  if (!running) {
-    weather = next
-    return
-  }
-  startHarborAmbient(next)
-}
-
 export function setHarborAmbientTalking(on: boolean): void {
   talking = on
   applyAmbientGain()

@@ -2458,11 +2458,3 @@ export function harborRpgItemSlot(id: HarborRpgItemId): HarborRpgGearSlot | null
     : null
 }
 
-/** Legacy armor kind → chest. */
-export function isHarborRpgArmorItem(id: HarborRpgItemId): boolean {
-  return HARBOR_RPG_ITEM_DEFS[id].kind === 'chest'
-}
-
-export function isHarborRpgWeaponItem(id: HarborRpgItemId): boolean {
-  return HARBOR_RPG_ITEM_DEFS[id].kind === 'weapon'
-}

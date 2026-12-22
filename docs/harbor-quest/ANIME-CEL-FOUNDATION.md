@@ -18,7 +18,7 @@
 
 - `HARBOR_CEL_SHADE_ENABLED = true` for imported Scout / GLB props
 - Procedural RS craft (`hqMat` / Lambert world) stays era-faithful until Henry opts world over to cel
-- Rim: cool mist `#a8d8ff`; stronger at night via `applyHarborCelNightRim`
+- Rim: cool mist `#a8d8ff` (`HARBOR_CEL_RIM_*` defaults in `harborCelMaterial.ts`)
 
 ---
 
