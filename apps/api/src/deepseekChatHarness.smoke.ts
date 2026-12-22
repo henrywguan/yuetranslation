@@ -11,7 +11,10 @@ import {
   looksLikeDeferredSearch,
   looksLikeDeferredSearchTurn,
   looksLikeDeferredToolUse,
+  collectSourcesFromServerCall,
+  stepFromServerCall,
 } from './deepseekChatHarness.js'
+import { parseDeepseekChatSourceRow } from './deepseekChatSources.js'
 import { deepseekChatModel, deepseekChatSupportsNativeWebTools } from './deepseekChat.js'
 
 assert.ok(DEEPSEEK_CHAT_MAX_TOOL_ROUNDS >= 8, 'Harness needs room for multi-step tool use')
@@ -133,6 +136,65 @@ const harnessSrc = readFileSync(
 )
 assert.match(harnessSrc, /content_replace/, 'Harness rewrites answer with citation chips')
 assert.match(harnessSrc, /image_url/, 'Harness extracts image_search cards')
+assert.match(harnessSrc, /siteIcon|site_icon/, 'Harness keeps site icons on sources')
+assert.match(harnessSrc, /publishedAt|published_at/, 'Harness keeps published dates on sources')
+assert.match(harnessSrc, /skipFiles/, 'Harness can skip Files API attachments on text-only Pro')
+
+const rich = parseDeepseekChatSourceRow({
+  url: 'https://example.com/a',
+  title: 'Alpha',
+  site_name: 'Example',
+  snippet: 'A short snippet',
+  site_icon: 'https://example.com/favicon.ico',
+  published_at: '2026-12-14',
+})
+assert.ok(rich)
+assert.equal(rich?.siteName, 'Example')
+assert.equal(rich?.snippet, 'A short snippet')
+assert.equal(rich?.siteIcon, 'https://example.com/favicon.ico')
+assert.equal(rich?.publishedAt, '2026-12-14')
+assert.equal(
+  parseDeepseekChatSourceRow({
+    url: 'https://example.com/b',
+    title: 'Beta',
+    site_icon: 'http://insecure.example/icon.png',
+  })?.siteIcon,
+  undefined,
+  'Non-https icons are dropped',
+)
+const collected = new Map()
+collectSourcesFromServerCall(
+  {
+    sources: [
+      {
+        url: 'https://example.com/a',
+        title: 'Alpha',
+        site_name: 'Example',
+        snippet: 'A short snippet',
+        site_icon: 'https://example.com/favicon.ico',
+        published_at: '2026-12-14',
+      },
+    ],
+  },
+  collected,
+)
+assert.equal(collected.get('https://example.com/a')?.snippet, 'A short snippet')
+const step = stepFromServerCall({
+  kind: 'search',
+  sources: [
+    {
+      url: 'https://example.com/a',
+      title: 'Alpha',
+      site_name: 'Example',
+      snippet: 'A short snippet',
+      site_icon: 'https://example.com/favicon.ico',
+      published_at: '2026-12-14',
+    },
+  ],
+})
+assert.equal(step.siteIcon, 'https://example.com/favicon.ico')
+assert.equal(step.publishedAt, '2026-12-14')
+assert.equal(step.snippet, 'A short snippet')
 assert.match(harnessSrc, /orderedSources/, 'Cited sources emit in chip order')
 assert.match(harnessSrc, /content_replace.*reply = ev\.text|ev\.kind === 'content_replace'/, 'Non-stream reply applies content_replace')
 assert.doesNotMatch(

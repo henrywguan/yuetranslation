@@ -2073,6 +2073,13 @@
   color: var(--ds-blue);
 }
 
+.aui-pro-vision-warn {
+  margin: 0 0 0.45rem;
+  color: var(--ds-text-3);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
 .aui-pending-files {
   list-style: none;
   margin: 0 0 0.45rem;

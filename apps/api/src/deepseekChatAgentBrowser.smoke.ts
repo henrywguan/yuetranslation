@@ -31,13 +31,16 @@ assert.equal(agentBrowserPluginRequested([]), false)
 assert.equal(agentBrowserPluginRequested(['image']), false)
 assert.equal(agentBrowserPluginRequested(['agent-browser']), true)
 assert.equal(AGENT_BROWSER_PLUGIN_ID, 'agent-browser')
-assert.equal(AGENT_BROWSER_TOOLS.length, 4)
+assert.equal(AGENT_BROWSER_TOOLS.length, 7)
 assert.deepEqual(
   AGENT_BROWSER_TOOLS.map((t) => t.function.name),
   [
     'agent_browser_open',
     'agent_browser_snapshot',
     'agent_browser_click',
+    'agent_browser_type',
+    'agent_browser_fill',
+    'agent_browser_scroll',
     'agent_browser_screenshot',
   ],
 )
@@ -59,7 +62,7 @@ assert.ok(!none.some((t) => t.function.name.startsWith('agent_browser_')))
 const enabled = await buildPluginTools(['agent-browser'])
 assert.equal(
   enabled.filter((t) => t.function.name.startsWith('agent_browser_')).length,
-  4,
+  7,
 )
 
 const withSearch = buildDeepseekChatToolList(true, enabled, false, false, false, 'agent')
@@ -266,7 +269,7 @@ function installFake(opts?: { lookup?: AgentBrowserRuntime['lookup']; redirectTo
       if (cmd === 'snapshot') {
         return { stdout: '@e1 [link] "Example"', stderr: '', json: null }
       }
-      if (cmd === 'click') {
+      if (cmd === 'click' || cmd === 'type' || cmd === 'fill' || cmd === 'scroll') {
         return { stdout: '', stderr: '', json: { ok: true } }
       }
       if (cmd === 'screenshot') {
@@ -429,6 +432,37 @@ assert.match(String(idleClickResult.error), /public page|agent_browser_open/i)
 assert.equal(idleClick.creates(), 0, 'click does not boot without a public page')
 assert.equal(idleClick.commands.length, 0)
 
+for (const [tool, payload] of [
+  ['agent_browser_type', { ref: '#q', text: 'hi' }],
+  ['agent_browser_fill', { ref: 'input', text: 'hi' }],
+] as const) {
+  const bad = installFake()
+  const badResult = JSON.parse(
+    await executeDeepseekChatTool(tool, JSON.stringify(payload), {
+      chatMode: 'agent',
+      agentBrowser: createAgentBrowserTurn(bad.runtime),
+    }),
+  ) as { error?: string }
+  assert.match(String(badResult.error), /@e3/, tool)
+  assert.equal(bad.creates(), 0, `${tool} rejects CSS selectors without booting`)
+}
+
+for (const tool of ['agent_browser_type', 'agent_browser_fill', 'agent_browser_scroll'] as const) {
+  const idle = installFake()
+  const idleResult = JSON.parse(
+    await executeDeepseekChatTool(
+      tool,
+      JSON.stringify(tool === 'agent_browser_scroll' ? { direction: 'down' } : { ref: '@e1', text: 'hi' }),
+      {
+        chatMode: 'agent',
+        agentBrowser: createAgentBrowserTurn(idle.runtime),
+      },
+    ),
+  ) as { error?: string }
+  assert.match(String(idleResult.error), /public page|agent_browser_open/i, tool)
+  assert.equal(idle.creates(), 0, `${tool} does not boot without a public page`)
+}
+
 const live = installFake()
 const turn = createAgentBrowserTurn(live.runtime)
 const opened = JSON.parse(
@@ -457,6 +491,35 @@ const clicked = JSON.parse(
   ),
 ) as { ok?: boolean }
 assert.equal(clicked.ok, true)
+
+const typed = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_type',
+    JSON.stringify({ ref: '@e1', text: 'jyutping' }),
+    { chatMode: 'agent', agentBrowser: turn },
+  ),
+) as { ok?: boolean }
+assert.equal(typed.ok, true)
+assert.ok(live.commands.some((c) => c[1] === 'type' && c[2] === '@e1' && c[3] === 'jyutping'))
+
+const filled = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_fill',
+    JSON.stringify({ ref: '@e1', text: 'hello' }),
+    { chatMode: 'agent', agentBrowser: turn },
+  ),
+) as { ok?: boolean }
+assert.equal(filled.ok, true)
+
+const scrolled = JSON.parse(
+  await executeDeepseekChatTool(
+    'agent_browser_scroll',
+    JSON.stringify({ direction: 'down', pixels: 400 }),
+    { chatMode: 'agent', agentBrowser: turn },
+  ),
+) as { ok?: boolean; pixels?: number }
+assert.equal(scrolled.ok, true)
+assert.equal(scrolled.pixels, 400)
 
 const images: Array<{ url: string; id: string }> = []
 const shot = JSON.parse(

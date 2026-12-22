@@ -17,11 +17,13 @@ import {
   buildDeepseekChatSystem,
   type DeepseekChatPromptContext,
 } from './deepseekChatPrompt.js'
+import {
+  mergeDeepseekChatSource,
+  parseDeepseekChatSourceRow,
+  type DeepseekChatSource,
+} from './deepseekChatSources.js'
 
-export type DeepseekChatSource = {
-  url: string
-  title: string
-}
+export type { DeepseekChatSource }
 
 export type DeepseekChatSearchStreamEvent =
   | DeepseekChatStreamEvent
@@ -63,7 +65,7 @@ function anthropicMessagesPayload(
   messages: DeepseekChatMessage[],
   thinkingEnabled: boolean,
   prompt: DeepseekChatPromptContext = {},
-  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> = {},
+  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> & { modelId?: string } = {},
 ): Record<string, unknown> {
   const recent = recentDeepseekChatMessages(messages)
   const llmOpts: DeepseekChatLlmExtrasOpts = {
@@ -73,10 +75,14 @@ function anthropicMessagesPayload(
     userText: lastUserMessageText(messages),
   }
   const body: Record<string, unknown> = {
-    model: deepseekChatModel(),
+    model: extras.modelId || deepseekChatModel(),
     max_tokens: deepseekChatMaxTokens(llmOpts),
     stream: true,
-    system: buildDeepseekChatSystem({ ...prompt, searchEnabled: true }),
+    system: buildDeepseekChatSystem({
+      ...prompt,
+      searchEnabled: true,
+      chatModelId: extras.modelId || prompt.chatModelId,
+    }),
     messages: recent.map((m) => ({
       role: m.role,
       content: m.content,
@@ -97,11 +103,7 @@ function anthropicMessagesPayload(
   return body
 }
 
-function isHttpUrl(value: unknown): value is string {
-  return typeof value === 'string' && /^https?:\/\//i.test(value.trim())
-}
-
-function collectSourcesFromContent(value: unknown, into: Map<string, string>) {
+function collectSourcesFromContent(value: unknown, into: Map<string, DeepseekChatSource>) {
   if (!value) return
   if (Array.isArray(value)) {
     for (const item of value) collectSourcesFromContent(item, into)
@@ -111,30 +113,36 @@ function collectSourcesFromContent(value: unknown, into: Map<string, string>) {
   const block = value as Record<string, unknown>
   const type = String(block.type || '')
   if (type === 'web_search_result' || type === 'search_result') {
-    const url = block.url
-    if (isHttpUrl(url)) {
-      const title =
-        (typeof block.title === 'string' && block.title.trim()) ||
-        (typeof block.page_age === 'string' && block.page_age.trim()) ||
-        url
-      if (!into.has(url)) into.set(url, title)
-    }
+    const parsed = parseDeepseekChatSourceRow(block)
+    if (parsed) mergeDeepseekChatSource(into, parsed)
   }
   if (block.content !== undefined) collectSourcesFromContent(block.content, into)
 }
 
+function sourceRichness(row: DeepseekChatSource): string {
+  return `${row.title}\0${row.siteName || ''}\0${row.snippet || ''}\0${row.siteIcon || ''}\0${row.publishedAt || ''}`
+}
+
 function pushUniqueSources(
-  map: Map<string, string>,
+  map: Map<string, DeepseekChatSource>,
   sources: DeepseekChatSource[],
 ): DeepseekChatSource[] {
-  const added: DeepseekChatSource[] = []
-  for (const [url, title] of map) {
-    if (sources.some((s) => s.url === url)) continue
-    const entry = { url, title }
-    sources.push(entry)
-    added.push(entry)
+  const changed: DeepseekChatSource[] = []
+  for (const entry of map.values()) {
+    const idx = sources.findIndex((s) => s.url === entry.url)
+    if (idx < 0) {
+      sources.push(entry)
+      changed.push(entry)
+      continue
+    }
+    const merged = new Map([[sources[idx]!.url, sources[idx]!]])
+    mergeDeepseekChatSource(merged, entry)
+    const next = merged.get(entry.url)!
+    if (sourceRichness(next) === sourceRichness(sources[idx]!)) continue
+    sources[idx] = next
+    changed.push(next)
   }
-  return added
+  return changed
 }
 
 /**
@@ -146,7 +154,7 @@ export async function* streamDeepseekChatWithSearch(
   thinkingEnabled = true,
   signal?: AbortSignal,
   prompt: DeepseekChatPromptContext = {},
-  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> = {},
+  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> & { modelId?: string } = {},
 ): AsyncGenerator<DeepseekChatSearchStreamEvent, void, unknown> {
   if (!openaiConfigured()) {
     throw new Error('Chat model is not configured.')
@@ -184,7 +192,7 @@ export async function* streamDeepseekChatWithSearch(
   let announcedThinking = false
   let announcedSearching = false
   const allSources: DeepseekChatSource[] = []
-  const pendingSourceMap = new Map<string, string>()
+  const pendingSourceMap = new Map<string, DeepseekChatSource>()
 
   const flushSources = function* (): Generator<DeepseekChatSearchStreamEvent> {
     const added = pushUniqueSources(pendingSourceMap, allSources)

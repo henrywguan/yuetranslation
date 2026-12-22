@@ -1,6 +1,6 @@
 /**
  * Opt-in #/chat Agent browser.
- * One Vercel Sandbox per chat turn (open / snapshot / click / screenshot), then the VM stops.
+ * One Vercel Sandbox per chat turn (open / snapshot / click / type / fill / scroll / screenshot), then the VM stops.
  * Headless sandbox browser only — do not add hidden-browser flags or desktop control.
  * Private and local URLs are rejected before navigation.
  * Sandbox time is billed. On Vercel, Sandbox auth is OIDC. AGENT_BROWSER_SNAPSHOT_ID is optional.
@@ -14,6 +14,10 @@ export const AGENT_BROWSER_MAX_ACTIONS = 8
 /** VM lifetime cap. The turn always calls stop(); this is the backstop if the process dies. */
 export const AGENT_BROWSER_SANDBOX_TIMEOUT_MS = 180_000
 const SNAPSHOT_CAP = 12_000
+const BROWSER_TEXT_CAP = 2_000
+const BROWSER_SCROLL_MIN = 1
+const BROWSER_SCROLL_MAX = 2_000
+const BROWSER_SCROLL_DEFAULT = 300
 const SCREENSHOT_MAX_BYTES = 1_500_000
 const BROWSER_SESSION = 'jyut'
 
@@ -78,7 +82,7 @@ export const AGENT_BROWSER_TOOLS: OpenAiTool[] = [
     function: {
       name: 'agent_browser_snapshot',
       description:
-        'Accessibility snapshot of the current page (interactive, compact). Use the @eN refs with agent_browser_click. Prefer this over a screenshot.',
+        'Accessibility snapshot of the current page (interactive, compact). Use the @eN refs with click, type, and fill. Prefer this over a screenshot.',
       parameters: { type: 'object', properties: {} },
     },
   },
@@ -94,6 +98,56 @@ export const AGENT_BROWSER_TOOLS: OpenAiTool[] = [
           ref: { type: 'string', description: 'Snapshot ref (@eN)' },
         },
         required: ['ref'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'agent_browser_type',
+      description:
+        'Type text into a snapshot ref such as @e3. CSS selectors are rejected. Call agent_browser_snapshot first. After the page changes, snapshot again.',
+      parameters: {
+        type: 'object',
+        properties: {
+          ref: { type: 'string', description: 'Snapshot ref (@eN)' },
+          text: { type: 'string', description: 'Text to type (max 2000 characters)' },
+        },
+        required: ['ref', 'text'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'agent_browser_fill',
+      description:
+        'Clear and fill a snapshot ref such as @e3. CSS selectors are rejected. Call agent_browser_snapshot first. After the page changes, snapshot again.',
+      parameters: {
+        type: 'object',
+        properties: {
+          ref: { type: 'string', description: 'Snapshot ref (@eN)' },
+          text: { type: 'string', description: 'Text to fill (max 2000 characters)' },
+        },
+        required: ['ref', 'text'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'agent_browser_scroll',
+      description:
+        'Scroll the current public page up, down, left, or right. Optional pixels 1–2000 (default 300). Call agent_browser_snapshot after scrolling if you need new refs.',
+      parameters: {
+        type: 'object',
+        properties: {
+          direction: {
+            type: 'string',
+            description: 'up, down, left, or right',
+          },
+          pixels: { type: 'number', description: 'Pixels to scroll (1–2000)' },
+        },
       },
     },
   },
@@ -311,6 +365,41 @@ function abortError(): Error {
   const err = new Error('Aborted')
   err.name = 'AbortError'
   return err
+}
+
+function parseSnapshotRef(raw: unknown, action: string): string {
+  const ref = String(raw || '').trim()
+  if (!/^@e\d{1,4}$/.test(ref)) {
+    throw new Error(`${action} ref must be a snapshot ref like @e3.`)
+  }
+  return ref
+}
+
+function parseBrowserText(raw: unknown, action: string): string {
+  const text = String(raw ?? '')
+  if (!text.trim()) throw new Error(`${action} text is missing.`)
+  if (text.length > BROWSER_TEXT_CAP) {
+    throw new Error(`${action} text is too long (max ${BROWSER_TEXT_CAP} characters).`)
+  }
+  if (/[\u0000]/.test(text)) throw new Error(`${action} text is invalid.`)
+  return text
+}
+
+function parseScrollDirection(raw: unknown): 'up' | 'down' | 'left' | 'right' {
+  const dir = String(raw || 'down').trim().toLowerCase()
+  if (dir === 'up' || dir === 'down' || dir === 'left' || dir === 'right') return dir
+  throw new Error('scroll direction must be up, down, left, or right.')
+}
+
+function parseScrollPixels(raw: unknown): number {
+  if (raw === undefined || raw === null || raw === '') return BROWSER_SCROLL_DEFAULT
+  const n = typeof raw === 'number' ? raw : Number(raw)
+  if (!Number.isFinite(n)) throw new Error('scroll pixels must be a number.')
+  const px = Math.round(n)
+  if (px < BROWSER_SCROLL_MIN || px > BROWSER_SCROLL_MAX) {
+    throw new Error(`scroll pixels must be between ${BROWSER_SCROLL_MIN} and ${BROWSER_SCROLL_MAX}.`)
+  }
+  return px
 }
 
 function isAbortError(err: unknown): boolean {
@@ -542,16 +631,58 @@ export class AgentBrowserTurn {
     const signal = this.signal
     return this.runExclusive(async () => {
       await this.rejectIfAborted()
-      const ref = String(refRaw || '').trim()
-      if (!/^@e\d{1,4}$/.test(ref)) {
-        throw new Error('click ref must be a snapshot ref like @e3.')
-      }
+      const ref = parseSnapshotRef(refRaw, 'click')
       this.requireEstablishedPublicPage()
       const sb = await this.reserve()
       await this.assertLandedPublic(sb, signal)
       await this.runChecked(sb, ['click', ref], { signal })
       await this.assertLandedPublic(sb, signal)
       return { ok: true as const, ref, url: this.lastUrl }
+    })
+  }
+
+  typeText(refRaw: string, textRaw: unknown): Promise<{ ok: true; ref: string; url: string }> {
+    return this.editField('type', refRaw, textRaw)
+  }
+
+  fill(refRaw: string, textRaw: unknown): Promise<{ ok: true; ref: string; url: string }> {
+    return this.editField('fill', refRaw, textRaw)
+  }
+
+  private editField(
+    action: 'type' | 'fill',
+    refRaw: string,
+    textRaw: unknown,
+  ): Promise<{ ok: true; ref: string; url: string }> {
+    const signal = this.signal
+    return this.runExclusive(async () => {
+      await this.rejectIfAborted()
+      const ref = parseSnapshotRef(refRaw, action)
+      const text = parseBrowserText(textRaw, action)
+      this.requireEstablishedPublicPage()
+      const sb = await this.reserve()
+      await this.assertLandedPublic(sb, signal)
+      await this.runChecked(sb, [action, ref, text], { signal })
+      await this.assertLandedPublic(sb, signal)
+      return { ok: true as const, ref, url: this.lastUrl }
+    })
+  }
+
+  scroll(
+    directionRaw: unknown,
+    pixelsRaw?: unknown,
+  ): Promise<{ ok: true; direction: string; pixels: number; url: string }> {
+    const signal = this.signal
+    return this.runExclusive(async () => {
+      await this.rejectIfAborted()
+      const direction = parseScrollDirection(directionRaw)
+      const pixels = parseScrollPixels(pixelsRaw)
+      this.requireEstablishedPublicPage()
+      const sb = await this.reserve()
+      await this.assertLandedPublic(sb, signal)
+      await this.runChecked(sb, ['scroll', direction, String(pixels)], { signal })
+      await this.assertLandedPublic(sb, signal)
+      return { ok: true as const, direction, pixels, url: this.lastUrl }
     })
   }
 
@@ -655,6 +786,15 @@ export async function executeAgentBrowserTool(
     }
     if (name === 'agent_browser_click') {
       return JSON.stringify(await ctx.agentBrowser.click(String(args.ref || '')))
+    }
+    if (name === 'agent_browser_type') {
+      return JSON.stringify(await ctx.agentBrowser.typeText(String(args.ref || ''), args.text))
+    }
+    if (name === 'agent_browser_fill') {
+      return JSON.stringify(await ctx.agentBrowser.fill(String(args.ref || ''), args.text))
+    }
+    if (name === 'agent_browser_scroll') {
+      return JSON.stringify(await ctx.agentBrowser.scroll(args.direction, args.pixels))
     }
     if (name === 'agent_browser_screenshot') {
       const shot = await ctx.agentBrowser.screenshot()

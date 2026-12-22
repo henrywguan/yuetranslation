@@ -13,6 +13,7 @@ import {
   deepseekChatLlmExtras,
   deepseekChatMaxTokens,
   deepseekChatModel,
+  deepseekChatModelIsTextOnly,
   deepseekChatSupportsNativeWebTools,
   deepseekChatUsesThinking,
   recentDeepseekChatMessages,
@@ -25,6 +26,13 @@ import {
   sourcesFromInlineCitations,
 } from './deepseekChatCitations.js'
 import { buildDeepseekChatSystem, type DeepseekChatPromptContext } from './deepseekChatPrompt.js'
+import {
+  enrichOrderedSources,
+  mergeDeepseekChatSource,
+  parseDeepseekChatSourceRow,
+  sourcesFromMap,
+  type DeepseekChatSource,
+} from './deepseekChatSources.js'
 import { agentBrowserPluginRequested, createAgentBrowserTurn } from './deepseekChatAgentBrowser.js'
 import { buildPluginTools } from './deepseekChatMcp.js'
 import {
@@ -205,6 +213,8 @@ export type DeepseekChatSearchStep = {
   title?: string
   siteName?: string
   snippet?: string
+  siteIcon?: string
+  publishedAt?: string
   /** Image-search result cards (`image_search` / `deep_image_search`). */
   images?: DeepseekChatSearchImage[]
 }
@@ -216,7 +226,7 @@ export type DeepseekChatHarnessEvent =
   | { kind: 'delta'; text: string }
   /** Final answer rewrite with `[n]` citation chips (Completions annotations). */
   | { kind: 'content_replace'; text: string }
-  | { kind: 'sources'; sources: { url: string; title: string }[] }
+  | { kind: 'sources'; sources: DeepseekChatSource[] }
   | { kind: 'search_step'; step: DeepseekChatSearchStep }
   | { kind: 'title'; title: string }
   | { kind: 'image'; url: string; prompt: string; id: string }
@@ -268,6 +278,8 @@ export type DeepseekChatHarnessOptions = {
   projectId?: string
   /** Snapshot of Project agents for orchestration tools. */
   projectAgents?: ProjectAgentWire[]
+  /** Resolved model id for this turn (Flash default, or Pro opt-in). */
+  chatModelId?: string
 }
 
 type ToolCall = {
@@ -486,12 +498,12 @@ export function formatLatestReminder(ctx: DeepseekChatPromptContext = {}): {
   }
 }
 
-function chatBaseParams(opts: DeepseekChatLlmExtrasOpts) {
+function chatBaseParams(opts: DeepseekChatLlmExtrasOpts, modelId = deepseekChatModel()) {
   const thinkingEnabled = opts.thinkingEnabled !== false
   const thinking = deepseekChatUsesThinking() && thinkingEnabled
   const extrasOpts: DeepseekChatLlmExtrasOpts = { ...opts, thinkingEnabled }
   return {
-    model: deepseekChatModel(),
+    model: modelId,
     ...(thinking ? {} : { temperature: 0.7 as const }),
     max_tokens: deepseekChatMaxTokens(extrasOpts),
     ...deepseekChatLlmExtras(extrasOpts),
@@ -509,7 +521,9 @@ function lastUserMessageText(messages: DeepseekChatMessage[]): string {
 function userContentWithFiles(
   text: string,
   fileIds?: string[],
+  skipFiles = false,
 ): string | Array<Record<string, unknown>> {
+  if (skipFiles) return text
   const ids = (fileIds || []).filter((id) => /^file-api-/.test(id)).slice(0, 5)
   if (!ids.length) return text
   return [...ids.map((file_id) => ({ type: 'file', file_id })), { type: 'text', text }]
@@ -522,6 +536,7 @@ function seedWireMessages(
   /** Extra ids merged onto the last user turn (composer convenience). */
   lastTurnFileIds?: string[],
   continueReply = false,
+  skipFiles = false,
 ): WireMsg[] {
   const recent = recentDeepseekChatMessages(messages, DEEPSEEK_CHAT_HISTORY_LIMIT)
   const system = buildDeepseekChatSystem({
@@ -529,6 +544,7 @@ function seedWireMessages(
     mode: 'tools',
     searchEnabled,
     harnessEnabled: prompt.harnessEnabled === true,
+    visionSkipped: skipFiles && prompt.visionSkipped === true,
   })
   const out: WireMsg[] = [{ role: 'system', content: system }]
 
@@ -542,7 +558,7 @@ function seedWireMessages(
         : m.fileIds
       out.push({
         role: 'user',
-        content: userContentWithFiles(m.content, ids),
+        content: userContentWithFiles(m.content, ids, skipFiles),
       })
       continue
     }
@@ -565,36 +581,26 @@ function seedWireMessages(
   return out
 }
 
-function collectSourcesFromServerCall(
+export function collectSourcesFromServerCall(
   call: Record<string, unknown>,
-  into: Map<string, string>,
+  into: Map<string, DeepseekChatSource>,
 ) {
   const sources = call.sources
   if (Array.isArray(sources)) {
     for (const s of sources) {
       if (!s || typeof s !== 'object') continue
-      const row = s as Record<string, unknown>
-      const url = typeof row.url === 'string' ? row.url.trim() : ''
-      if (!/^https?:\/\//i.test(url)) continue
-      const title =
-        (typeof row.title === 'string' && row.title.trim()) ||
-        (typeof row.site_name === 'string' && row.site_name.trim()) ||
-        url
-      if (!into.has(url)) into.set(url, title)
+      const parsed = parseDeepseekChatSourceRow(s as Record<string, unknown>)
+      if (parsed) mergeDeepseekChatSource(into, parsed)
     }
   }
   const page = call.page
   if (page && typeof page === 'object') {
-    const p = page as Record<string, unknown>
-    const url = typeof p.url === 'string' ? p.url.trim() : ''
-    if (/^https?:\/\//i.test(url) && !into.has(url)) {
-      const title = (typeof p.title === 'string' && p.title.trim()) || url
-      into.set(url, title)
-    }
+    const parsed = parseDeepseekChatSourceRow(page as Record<string, unknown>)
+    if (parsed) mergeDeepseekChatSource(into, parsed)
   }
 }
 
-function stepFromServerCall(call: Record<string, unknown>): DeepseekChatSearchStep {
+export function stepFromServerCall(call: Record<string, unknown>): DeepseekChatSearchStep {
   const action = (call.action || {}) as Record<string, unknown>
   const kind = String(call.kind || action.type || call.type || 'search')
   const step: DeepseekChatSearchStep = { kind }
@@ -614,6 +620,11 @@ function stepFromServerCall(call: Record<string, unknown>): DeepseekChatSearchSt
     if (typeof s0.site_name === 'string') step.siteName = s0.site_name
     if (typeof s0.snippet === 'string') step.snippet = s0.snippet
     if (typeof s0.url === 'string') step.url = s0.url
+    const parsed = parseDeepseekChatSourceRow(s0)
+    if (parsed?.siteIcon) step.siteIcon = parsed.siteIcon
+    if (parsed?.publishedAt) step.publishedAt = parsed.publishedAt
+    if (parsed?.siteName && !step.siteName) step.siteName = parsed.siteName
+    if (parsed?.snippet && !step.snippet) step.snippet = parsed.snippet
   }
   // Image search results carry `image_url` for gallery cards.
   if (/image_search/i.test(kind) && Array.isArray(sources)) {
@@ -686,6 +697,11 @@ export async function* streamDeepseekChatHarness(
     projectAttached,
     chatMode,
   )
+  const chatModelId = String(opts.chatModelId || opts.prompt.chatModelId || deepseekChatModel()).trim() || deepseekChatModel()
+  const skipFiles = deepseekChatModelIsTextOnly(chatModelId)
+  const turnHasFiles =
+    Boolean(opts.fileIds?.length) ||
+    messages.some((m) => Array.isArray(m.fileIds) && m.fileIds.length > 0)
   const deepseekHost = deepseekChatUsesThinking()
   const workspaceStore: ChatWorkspaceStore | undefined = harnessEnabled
     ? createWorkspaceStore(opts.workspaceFiles)
@@ -738,10 +754,13 @@ export async function* streamDeepseekChatHarness(
       sandboxSessionId,
       chatMode,
       agentBrowserEnabled: Boolean(agentBrowser),
+      chatModelId,
+      visionSkipped: skipFiles && turnHasFiles,
     },
     searchEnabled,
     opts.fileIds,
     continueReply,
+    skipFiles,
   )
 
   let announcedThinking = false
@@ -754,7 +773,7 @@ export async function* streamDeepseekChatHarness(
   let projectOrchestrationUsed = false
   let projectCloseUsed = false
   let clientToolsUsed = false
-  const allSources = new Map<string, string>()
+  const allSources = new Map<string, DeepseekChatSource>()
   const pendingImages: Array<{ url: string; prompt: string; id: string }> = []
   const pendingAvatar: Array<{ action: 'list' | 'play' | 'react'; mood?: string }> = []
 
@@ -807,7 +826,7 @@ export async function* streamDeepseekChatHarness(
     }
 
     const body: Record<string, unknown> = {
-      ...chatBaseParams(llmExtrasOpts),
+      ...chatBaseParams(llmExtrasOpts, chatModelId),
       stream: true,
       messages: msgs,
     }
@@ -858,7 +877,7 @@ export async function* streamDeepseekChatHarness(
             if (allSources.size) {
               yield {
                 kind: 'sources',
-                sources: [...allSources.entries()].map(([url, title]) => ({ url, title })),
+                sources: sourcesFromMap(allSources),
               }
             }
           }
@@ -939,7 +958,7 @@ export async function* streamDeepseekChatHarness(
           if (!/^https?:\/\//i.test(url)) continue
           const citeTitle =
             (typeof cite.title === 'string' && cite.title.trim()) || url
-          if (!allSources.has(url)) allSources.set(url, citeTitle)
+          if (!allSources.has(url)) allSources.set(url, { url, title: citeTitle })
         }
       }
     }
@@ -984,6 +1003,7 @@ export async function* streamDeepseekChatHarness(
           {
             ...opts.prompt,
             chatMode,
+            chatModelId,
             signal: opts.signal,
             pluginCreds: opts.pluginCreds,
             workspace: workspaceStore,
@@ -1194,7 +1214,7 @@ export async function* streamDeepseekChatHarness(
         if (allSources.size) {
           yield {
             kind: 'sources',
-            sources: [...allSources.entries()].map(([url, title]) => ({ url, title })),
+            sources: sourcesFromMap(allSources),
           }
         }
         return
@@ -1207,34 +1227,35 @@ export async function* streamDeepseekChatHarness(
     if (assistantContent.trim() && pendingAnnotations) {
       const parsedAnns = parseUrlCitationAnnotations(pendingAnnotations)
       if (parsedAnns.length) {
+        const titles = new Map([...allSources.entries()].map(([url, src]) => [url, src.title]))
         const { text: marked, citations } = applyInlineCitationMarkers(
           assistantContent,
           parsedAnns,
-          allSources,
+          titles,
         )
         for (const c of citations) {
-          if (!allSources.has(c.url)) allSources.set(c.url, c.title)
+          if (!allSources.has(c.url)) {
+            allSources.set(c.url, { url: c.url, title: c.title || c.url })
+          }
         }
         if (marked !== assistantContent) {
           yield { kind: 'content_replace', text: marked }
         }
         orderedSources = sourcesFromInlineCitations(citations)
         for (const s of orderedSources) {
-          if (!allSources.has(s.url)) allSources.set(s.url, s.title)
+          if (!allSources.has(s.url)) {
+            allSources.set(s.url, { url: s.url, title: s.title || s.url })
+          }
         }
       }
     }
     if (orderedSources?.length) {
       // Append any non-cited search URLs after the numbered citations.
-      const cited = new Set(orderedSources.map((s) => s.url))
-      const extras = [...allSources.entries()]
-        .filter(([url]) => !cited.has(url))
-        .map(([url, title]) => ({ url, title }))
-      yield { kind: 'sources', sources: [...orderedSources, ...extras] }
+      yield { kind: 'sources', sources: enrichOrderedSources(orderedSources, allSources) }
     } else if (allSources.size) {
       yield {
         kind: 'sources',
-        sources: [...allSources.entries()].map(([url, title]) => ({ url, title })),
+        sources: sourcesFromMap(allSources),
       }
     }
     return
@@ -1315,7 +1336,7 @@ export async function generateDeepseekChatHarnessReply(
   if (!reply.trim()) throw new Error('Empty model reply.')
   return {
     reply: reply.trim(),
-    model: deepseekChatModel(),
+    model: String(opts.chatModelId || opts.prompt.chatModelId || deepseekChatModel()),
     reasoning: reasoning.trim() || undefined,
     title,
   }

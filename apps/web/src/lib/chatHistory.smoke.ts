@@ -136,6 +136,7 @@ assert.match(
 assert.match(chatPage, /uploadDeepseekChatFile|onPickFile/, 'Composer supports file attach')
 assert.match(chatPage, /editUserMessage/, 'User messages can be edited')
 assert.match(chatPage, /searchSteps|SearchStepsList/, 'Search step cards render')
+assert.match(chatPage, /publishedAt|siteIcon|snippet/, 'Search step cards can show richer source fields')
 assert.match(chatPage, /chatQuotaLabel|chatTurnsLimit/, 'Chat quota chip wired')
 assert.match(chatPage, /MessageActions/, 'Message action bar present')
 
@@ -152,5 +153,7 @@ assert.match(mdSrc, /mermaid/i, 'Markdown renders Mermaid fences')
 const historySrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './chatHistory.ts'), 'utf8')
 assert.match(historySrc, /requestIdleCallback/, 'Disk flush is idle-coalesced')
 assert.match(historySrc, /pinned|archived|searchChatThreads/, 'History supports pin/archive/search')
+assert.match(historySrc, /siteIcon/, 'History keeps source icons')
+assert.match(historySrc, /publishedAt/, 'History keeps published dates')
 
 console.log('chatHistory.smoke: ok')

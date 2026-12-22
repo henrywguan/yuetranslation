@@ -56,6 +56,8 @@ export type ChatToolContext = DeepseekChatPromptContext & {
   pluginCreds?: ChatPluginCredentials
   /** Turn-scoped headless browser. Present only when the Agent browser plugin is on. */
   agentBrowser?: AgentBrowserTurn
+  /** Resolved model id for this turn — get_chat_model reports this, not a stale process default. */
+  chatModelId?: string
   /** Mutable thread workspace when Harness mode is on. */
   workspace?: ChatWorkspaceStore
   /** Fired after workspace_write so the harness can SSE the update. */
@@ -375,10 +377,30 @@ export const DEEPSEEK_CHAT_WORKSPACE_TOOLS: OpenAiTool[] = [
 ]
 
 /** Payload for get_chat_model — pass the resolved chat model id, never a hardcoded name. */
-export function chatModelIdentityPayload(modelId: string): { model: string; surface: '#/chat' } {
-  const model = String(modelId || '').trim()
+export function chatModelIdentityPayload(modelId: string): {
+  model: string
+  surface: '#/chat'
+  servedAs?: string
+  note?: string
+} {
+  const model = String(modelId || '').trim() || 'unconfigured'
+  if (/^deepseek-flash$/i.test(model)) {
+    return {
+      model,
+      surface: '#/chat',
+      servedAs: 'DeepSeek-V4.1-Flash-1214',
+      note: 'API id may echo the alias deepseek-flash. Quote the model field exactly.',
+    }
+  }
+  if (/deepseek-v4-pro/i.test(model)) {
+    return {
+      model,
+      surface: '#/chat',
+      note: 'This Pro model is text-only.',
+    }
+  }
   return {
-    model: model || 'unconfigured',
+    model,
     surface: '#/chat',
   }
 }
@@ -389,7 +411,7 @@ export const DEEPSEEK_CHAT_TOOLS: OpenAiTool[] = [
     function: {
       name: 'get_chat_model',
       description:
-        'Return the active #/chat model id for this API process. Call when the user asks what model you are or which model is running. Quote the returned model field exactly. The id follows YUE_CHAT_MODEL when set, otherwise the server default (deepseek-flash on DeepSeek hosts, else OPENAI_MODEL).',
+        'Return the active #/chat model id for this turn. Call when the user asks what model you are or which model is running. Quote the returned model field exactly. The id follows an Agent-mode Pro opt-in when set, otherwise YUE_CHAT_MODEL, otherwise the server default (deepseek-flash on DeepSeek hosts, else OPENAI_MODEL). Flash may currently serve DeepSeek-V4.1-Flash-1214 while the API echoes the alias deepseek-flash.',
       parameters: {
         type: 'object',
         properties: {},
@@ -1172,7 +1194,7 @@ export async function executeDeepseekChatTool(
         return JSON.stringify({ ok: true, action: 'react', mood })
       }
       case 'get_chat_model':
-        return JSON.stringify(chatModelIdentityPayload(env.chatModel))
+        return JSON.stringify(chatModelIdentityPayload(ctx.chatModelId || env.chatModel))
       case 'get_date':
         return JSON.stringify({
           date: ymdInZone(now, timeZone),
@@ -1309,6 +1331,9 @@ export async function executeDeepseekChatTool(
       case 'agent_browser_open':
       case 'agent_browser_snapshot':
       case 'agent_browser_click':
+      case 'agent_browser_type':
+      case 'agent_browser_fill':
+      case 'agent_browser_scroll':
       case 'agent_browser_screenshot':
         return executeAgentBrowserTool(name, args, ctx)
       default: {

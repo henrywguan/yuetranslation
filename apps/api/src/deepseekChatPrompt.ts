@@ -42,6 +42,10 @@ export type DeepseekChatPromptContext = {
   harnessEnabled?: boolean
   /** Agent-mode plugin toggle for the headless Vercel browser sandbox. */
   agentBrowserEnabled?: boolean
+  /** Resolved model id for this turn (`deepseek-flash`, `deepseek-v4-pro`, or a pin). */
+  chatModelId?: string
+  /** True when this turn skipped Files API attachments because the model is text-only. */
+  visionSkipped?: boolean
   /** Composer Agent / Ask / Plan — Ask & Plan strip mutating tools. */
   chatMode?: 'agent' | 'ask' | 'plan'
   /** Chat Inbox multi-agent role (Phase B local workers). */
@@ -106,8 +110,9 @@ const SKILLS_WEB = [
 
 const SKILLS_AGENT_BROWSER = [
   'Agent browser plugin is ON for this turn only (one Vercel Sandbox, closed when the turn ends).',
-  'Tools: agent_browser_open (public https only), agent_browser_snapshot, agent_browser_click (@eN refs from the latest snapshot), agent_browser_screenshot.',
-  'Prefer deepseek_web_search and deepseek_read_url for cheap lookups. Open the browser only when the user needs a live page, a click, or a screenshot.',
+  'Tools: agent_browser_open (public https only), agent_browser_snapshot, agent_browser_click, agent_browser_type, agent_browser_fill, agent_browser_scroll, agent_browser_screenshot.',
+  'Prefer snapshot + click for navigation. Type or fill only into @eN refs from the latest snapshot — CSS selectors are rejected.',
+  'Prefer deepseek_web_search and deepseek_read_url for cheap lookups. Open the browser only when the user needs a live page, a click, form fill, scroll, or a screenshot.',
   'No stealth, no Obscura, and no desktop computer-use. Private networks and localhost are blocked.',
   'Screenshots are shown in the thread automatically — describe them; do not paste raw image bytes.',
 ].join('\n')
@@ -230,13 +235,24 @@ export const DEEPSEEK_CHAT_SYSTEM_BASE = BASE
  */
 export function formatChatModelIdentityBlock(modelId: string): string {
   const id = String(modelId || '').trim() || 'unconfigured'
-  return [
+  const lines = [
     `Active model id: ${id}.`,
-    'This is the model serving this JyutTranslate #/chat turn (YUE_CHAT_MODEL when set, otherwise the server default for this process).',
+    'This is the model serving this JyutTranslate #/chat turn (YUE_CHAT_MODEL when set, otherwise the server default for this process, unless this Agent turn opted into Pro).',
     'When the user asks what model you are, which model is running, or to name the model, answer with this exact id.',
     'If you are unsure, call get_chat_model and quote its model field exactly.',
     'Keep this id even when it differs from a name you remember from training.',
-  ].join(' ')
+  ]
+  if (/^deepseek-flash$/i.test(id)) {
+    lines.push(
+      'The deepseek-flash alias currently serves DeepSeek-V4.1-Flash-1214. The API may still echo the alias deepseek-flash; quote the model id from get_chat_model, not a dated build name.',
+    )
+  }
+  if (/deepseek-v4-pro/i.test(id)) {
+    lines.push(
+      'This Pro model is text-only. Do not claim to see attached images, screenshots as pixels, or other vision input.',
+    )
+  }
+  return lines.join(' ')
 }
 
 /** Compact plan snapshot embedded when tools are unavailable (Search path). */
@@ -259,14 +275,22 @@ export function buildDeepseekChatSystem(ctx: DeepseekChatPromptContext = {}): st
   const readOnly = chatMode === 'ask' || chatMode === 'plan'
   const parts = [
     BASE,
-    formatChatModelIdentityBlock(env.chatModel),
+    formatChatModelIdentityBlock(ctx.chatModelId || env.chatModel),
     FRESHNESS,
     formatTemporalBlock(ctx),
     readOnly ? SKILLS_TOOLS_READONLY : SKILLS_TOOLS,
   ]
   // Only advertise server web tools when the request will actually declare them.
-  if (ctx.searchEnabled && /deepseek/i.test(`${env.openaiBaseUrl} ${env.openaiModel} ${env.chatModel}`)) {
+  if (
+    ctx.searchEnabled &&
+    /deepseek/i.test(`${env.openaiBaseUrl} ${env.openaiModel} ${ctx.chatModelId || env.chatModel}`)
+  ) {
     parts.push(SKILLS_WEB)
+  }
+  if (ctx.visionSkipped) {
+    parts.push(
+      'File and image attachments were skipped this turn because the active model is text-only. Answer from the text the user typed. Tell the user attachments were not read.',
+    )
   }
   if (ctx.harnessEnabled) {
     parts.push(readOnly ? SKILLS_HARNESS_READONLY : SKILLS_HARNESS)

@@ -11,6 +11,10 @@ export type ChatRole = 'user' | 'assistant'
 export type ChatSource = {
   url: string
   title: string
+  siteName?: string
+  snippet?: string
+  siteIcon?: string
+  publishedAt?: string
 }
 
 export type ChatSearchImage = {
@@ -28,6 +32,8 @@ export type ChatSearchStep = {
   title?: string
   siteName?: string
   snippet?: string
+  siteIcon?: string
+  publishedAt?: string
   images?: ChatSearchImage[]
 }
 
@@ -161,9 +167,19 @@ function normalizeSources(raw: unknown): ChatSource[] | undefined {
     if (!item || typeof item !== 'object') continue
     const url = String((item as ChatSource).url || '').trim()
     if (!/^https?:\/\//i.test(url)) continue
-    const title = String((item as ChatSource).title || '').trim() || url
+    const row = item as ChatSource
+    const title = String(row.title || '').trim() || url
     if (out.some((s) => s.url === url)) continue
-    out.push({ url, title })
+    const next: ChatSource = { url, title }
+    if (typeof row.siteName === 'string' && row.siteName.trim()) next.siteName = row.siteName.trim().slice(0, 120)
+    if (typeof row.snippet === 'string' && row.snippet.trim()) next.snippet = row.snippet.trim().slice(0, 400)
+    if (typeof row.siteIcon === 'string' && /^https:\/\//i.test(row.siteIcon.trim())) {
+      next.siteIcon = row.siteIcon.trim().slice(0, 2048)
+    }
+    if (typeof row.publishedAt === 'string' && row.publishedAt.trim()) {
+      next.publishedAt = row.publishedAt.trim().slice(0, 80)
+    }
+    out.push(next)
   }
   return out.length ? out : undefined
 }
@@ -201,6 +217,9 @@ function normalizeSearchSteps(raw: unknown): ChatSearchStep[] | undefined {
       title: typeof row.title === 'string' ? row.title : undefined,
       siteName: typeof row.siteName === 'string' ? row.siteName : undefined,
       snippet: typeof row.snippet === 'string' ? row.snippet : undefined,
+      siteIcon:
+        typeof row.siteIcon === 'string' && /^https:\/\//i.test(row.siteIcon) ? row.siteIcon : undefined,
+      publishedAt: typeof row.publishedAt === 'string' ? row.publishedAt : undefined,
       ...(images ? { images } : null),
     })
   }

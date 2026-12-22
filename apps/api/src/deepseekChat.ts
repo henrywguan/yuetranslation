@@ -88,6 +88,11 @@ export const DeepseekChatBodySchema = z.object({
     .regex(/^sbx_[a-zA-Z0-9]+$/)
     .max(48)
     .optional(),
+  /**
+   * Opt-in model for this turn. `flash` (default) or `pro`.
+   * Server maps `pro` to `deepseek-v4-pro` on DeepSeek hosts in Agent mode only.
+   */
+  chatModel: z.enum(['flash', 'pro']).optional(),
   /** Chat Inbox Project id (Overseer orchestration). */
   projectId: z.string().trim().min(1).max(80).optional(),
   /** Snapshot of Project agents for project_* tools. */
@@ -198,9 +203,37 @@ export type DeepseekChatLlmExtrasOpts = {
   userText?: string
 }
 
+/** Default Flash id on DeepSeek hosts. */
+export const DEEPSEEK_CHAT_FLASH_MODEL = 'deepseek-flash'
+/** Opt-in Pro id for hardest Agent turns. Text-only; no vision. */
+export const DEEPSEEK_CHAT_PRO_MODEL = 'deepseek-v4-pro'
+
 /** Model id for #/chat (not Solo/Cam translate). */
 export function deepseekChatModel(): string {
   return env.chatModel || env.openaiModel
+}
+
+/**
+ * Resolve the model for one #/chat turn.
+ * Default stays `deepseekChatModel()` (Flash unless YUE_CHAT_MODEL is pinned).
+ * `chatModel: 'pro'` is Agent-only and only on DeepSeek hosts.
+ */
+export function resolveDeepseekChatTurnModel(opts: {
+  chatMode?: string
+  chatModel?: string
+} = {}): string {
+  const requested = String(opts.chatModel || '').trim().toLowerCase()
+  const agent = opts.chatMode !== 'ask' && opts.chatMode !== 'plan'
+  if (agent && (requested === 'pro' || requested === DEEPSEEK_CHAT_PRO_MODEL)) {
+    const host = `${env.openaiBaseUrl} ${env.openaiModel} ${deepseekChatModel()}`
+    if (/deepseek/i.test(host)) return DEEPSEEK_CHAT_PRO_MODEL
+  }
+  return deepseekChatModel()
+}
+
+/** Pro (and reasoner pins) cannot see images or Files API attachments. */
+export function deepseekChatModelIsTextOnly(modelId: string): boolean {
+  return /deepseek-v4-pro|deepseek-reasoner/i.test(String(modelId || ''))
 }
 
 /** True when chat should use DeepSeek thinking mode (default on for DeepSeek hosts/models). */

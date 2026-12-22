@@ -225,7 +225,7 @@ export function listChatPlugins(creds?: ChatPluginCredentials): ChatPluginInfo[]
       id: AGENT_BROWSER_PLUGIN_ID,
       name: 'Agent browser',
       description:
-        'Opt-in headless browser for Agent mode (Vercel Sandbox). open, snapshot, click, and screenshot, then the VM stops. Off by default. Cheap lookups stay on web search.',
+        'Opt-in headless browser for Agent mode (Vercel Sandbox). open, snapshot, click, type, fill, scroll, and screenshot, then the VM stops. Off by default. Cheap lookups stay on web search.',
       kind: 'builtin',
       defaultEnabled: false,
       configured: true,
