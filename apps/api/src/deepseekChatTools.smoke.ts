@@ -94,6 +94,33 @@ const badProto = JSON.parse(
 ) as { error?: string }
 assert.match(String(badProto.error || ''), /https/i)
 
+const mappedLoopback = JSON.parse(
+  await executeDeepseekChatTool(
+    'fetch_url',
+    JSON.stringify({ url: 'https://[::ffff:127.0.0.1]/' }),
+    {},
+  ),
+) as { error?: string }
+assert.match(String(mappedLoopback.error || ''), /Private|blocked|local/i)
+
+const mappedHex = JSON.parse(
+  await executeDeepseekChatTool(
+    'fetch_url',
+    JSON.stringify({ url: 'https://[::ffff:7f00:1]/' }),
+    {},
+  ),
+) as { error?: string }
+assert.match(String(mappedHex.error || ''), /Private|blocked|local/i)
+
+const credsUrl = JSON.parse(
+  await executeDeepseekChatTool(
+    'fetch_url',
+    JSON.stringify({ url: 'https://user:pass@example.com/' }),
+    {},
+  ),
+) as { error?: string }
+assert.match(String(credsUrl.error || ''), /credential/i)
+
 const { fetchPublicHttpsText } = await import('./deepseekChatTools.js')
 // Ensure redirect: 'manual' path is present (SSRF hardening).
 const toolsSrc = await import('node:fs').then((fs) =>
@@ -101,7 +128,27 @@ const toolsSrc = await import('node:fs').then((fs) =>
 )
 assert.match(toolsSrc, /redirect: 'manual'/)
 assert.match(toolsSrc, /FETCH_MAX_BYTES/)
+assert.match(toolsSrc, /isBlockedBrowserHostname/)
+assert.match(toolsSrc, /all: true/)
+// Hostname prefix must not be treated as IPv6 ULA (agent-browser parity).
+assert.doesNotMatch(toolsSrc, /h\.startsWith\('fd'\)/)
 void fetchPublicHttpsText
+
+const { isBlockedBrowserHostname } = await import('./deepseekChatAgentBrowser.js')
+assert.equal(isBlockedBrowserHostname('fda.gov'), false, 'fda.gov is not IPv6 ULA')
+assert.equal(isBlockedBrowserHostname('fcc.gov'), false, 'fcc.gov is not IPv6 ULA')
+assert.equal(isBlockedBrowserHostname('[::ffff:127.0.0.1]'), true)
+assert.equal(isBlockedBrowserHostname('[::ffff:7f00:1]'), true)
+
+for (const host of ['https://fda.gov/', 'https://fcc.gov/news']) {
+  // May succeed or fail on DNS/network; must never false-positive as private host.
+  const out = JSON.parse(
+    await executeDeepseekChatTool('fetch_url', JSON.stringify({ url: host }), {}),
+  ) as { error?: string; text?: string }
+  if (out.error) {
+    assert.doesNotMatch(String(out.error), /Private\/local hosts are blocked/i, host)
+  }
+}
 
 const store = createWorkspaceStore([])
 const noWs = JSON.parse(await executeDeepseekChatTool('workspace_list', '{}', {})) as {

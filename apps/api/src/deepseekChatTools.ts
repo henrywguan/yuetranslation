@@ -8,7 +8,12 @@ import { env } from './env.js'
 import { resolveTimeZone, type DeepseekChatPromptContext } from './deepseekChatPrompt.js'
 import { randomUUID } from 'node:crypto'
 import { generateChatImage } from './deepseekChatImage.js'
-import { executeAgentBrowserTool, type AgentBrowserTurn } from './deepseekChatAgentBrowser.js'
+import {
+  executeAgentBrowserTool,
+  isBlockedBrowserAddress,
+  isBlockedBrowserHostname,
+  type AgentBrowserTurn,
+} from './deepseekChatAgentBrowser.js'
 import { callMcpTool, extractImageUrlsFromMcpResult, parseMcpToolName } from './deepseekChatMcp.js'
 import type { ChatPluginCredentials } from './deepseekChatPluginKeys.js'
 import {
@@ -644,45 +649,29 @@ export function convertUnits(value: number, fromRaw: string, toRaw: string): num
   return b.fromSi(a.toSi(value))
 }
 
-function isPrivateIp(ip: string): boolean {
-  const h = ip.toLowerCase().replace(/^\[|\]$/g, '')
-  if (h === '::1' || h === '0.0.0.0') return true
-  if (h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80')) return true
-  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h)
-  if (!m) return false
-  const a = Number(m[1])
-  const b = Number(m[2])
-  if (a === 10 || a === 127 || a === 0) return true
-  if (a === 169 && b === 254) return true
-  if (a === 172 && b >= 16 && b <= 31) return true
-  if (a === 192 && b === 168) return true
-  return false
-}
-
-function isPrivateHostname(hostname: string): boolean {
-  const h = hostname.toLowerCase()
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true
-  if (h === '0.0.0.0' || h === '::1') return true
-  return isPrivateIp(h)
-}
-
 const FETCH_MAX_BYTES = 256_000
 const FETCH_MAX_REDIRECTS = 3
 
 function assertPublicHttpsUrl(url: URL) {
   if (url.protocol !== 'https:') throw new Error('Only https URLs are allowed.')
-  if (isPrivateHostname(url.hostname)) throw new Error('Private/local hosts are blocked.')
+  if (url.username || url.password) throw new Error('URLs with credentials are blocked.')
+  // Same hostname / mapped-IPv4 gate as agent-browser (fda.gov is not ULA).
+  if (isBlockedBrowserHostname(url.hostname)) {
+    throw new Error('Private/local hosts are blocked.')
+  }
 }
 
 async function assertPublicHttpsResolved(url: URL) {
   assertPublicHttpsUrl(url)
-  let lookup: { address: string; family: number }
+  let addresses: string[] = []
   try {
-    lookup = await dns.lookup(url.hostname)
+    // Every A/AAAA — one private answer blocks (matches agent-browser).
+    const looked = await dns.lookup(url.hostname, { all: true, verbatim: true })
+    addresses = looked.map((row) => row.address)
   } catch {
     throw new Error('DNS lookup failed.')
   }
-  if (isPrivateIp(lookup.address)) {
+  if (!addresses.length || addresses.some((address) => isBlockedBrowserAddress(address))) {
     throw new Error('Resolved address is private/blocked.')
   }
 }
