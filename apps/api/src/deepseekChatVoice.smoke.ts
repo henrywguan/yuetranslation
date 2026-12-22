@@ -21,8 +21,10 @@ const src = readFileSync(
 )
 assert.match(src, /\/v1\/tools\/tts/, 'TTS hits DeepSeek tools TTS')
 assert.match(src, /\/v1\/tools\/asr/, 'ASR hits DeepSeek tools ASR')
-assert.match(src, /canUseDeepseekChat/, 'Voice routes stay Family/Business')
+assert.match(src, /resolveChatCaller/, 'Voice routes use chat caller gate (Family/Business + gate)')
 assert.doesNotMatch(src, /safety_check/, 'Voice routes do not enable safety_check')
+assert.doesNotMatch(src, /detail:\s*text\.slice/, 'ASR errors do not return upstream detail')
+assert.doesNotMatch(src, /detail,\s*\n\s*\}\)/, 'TTS errors do not return upstream detail')
 
 const app = readFileSync(
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), './app.ts'),

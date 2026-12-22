@@ -38,6 +38,7 @@ import {
   deepseekChatSupportsSearch,
   streamDeepseekChatWithSearch,
 } from './deepseekChatSearch.js'
+import { clientSafeErrorMessage } from './clientSafeError.js'
 import { loadChatPluginCredentials } from './deepseekChatPluginKeys.js'
 import type { ChatPluginCredentials } from './deepseekChatPluginKeys.js'
 import { env, openaiConfigured } from './env.js'
@@ -284,13 +285,14 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
         res.json({ ok: true, reply, model, reasoning: reasoning || undefined, title })
         return
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Chat failed.'
+        const message = clientSafeErrorMessage(err, 'Chat failed.')
         // Attachments only exist on the harness path — do not retry without them.
         const hasFiles =
           Boolean(fileIds?.length) ||
           parsed.data.messages.some((m) => Array.isArray(m.fileIds) && m.fileIds.length > 0)
         if (hasFiles || continueReply) {
           // Continue is beta-prefix only — do not fall back to a normal agent turn.
+          console.warn('[deepseek-chat] non-stream failure', err instanceof Error ? err.message : err)
           res.status(502).json({ message })
           return
         }
@@ -493,7 +495,8 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
       if (!res.writableEnded) res.end()
       return
     }
-    const message = err instanceof Error ? err.message : 'Chat failed.'
+    const message = clientSafeErrorMessage(err, 'Chat failed.')
+    console.warn('[deepseek-chat] request failure', err instanceof Error ? err.message : err)
     if (stream && res.headersSent) {
       writeSse(res, `data: ${JSON.stringify({ error: message })}\n\n`)
       writeSse(res, 'data: [DONE]\n\n')

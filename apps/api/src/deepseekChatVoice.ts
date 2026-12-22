@@ -64,9 +64,9 @@ export async function postDeepseekChatTts(req: AuthedRequest, res: Response) {
     if (!upstream.ok) {
       const detail = (await upstream.text()).slice(0, 240)
       console.warn('[deepseek-chat] tts failed', upstream.status, detail)
+      // Never echo upstream body to the browser (keys / internal URLs).
       res.status(upstream.status === 429 ? 429 : 502).json({
         message: 'Chat TTS failed.',
-        detail,
       })
       return
     }
@@ -131,9 +131,9 @@ export async function postDeepseekChatAsr(req: AuthedRequest, res: Response) {
     const text = await upstream.text()
     if (!upstream.ok) {
       console.warn('[deepseek-chat] asr failed', upstream.status, text.slice(0, 240))
+      // Never echo upstream body to the browser (keys / internal URLs).
       res.status(upstream.status === 429 ? 429 : 502).json({
         message: 'Chat ASR failed.',
-        detail: text.slice(0, 200),
       })
       return
     }
