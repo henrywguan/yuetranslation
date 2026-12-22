@@ -73,10 +73,6 @@ export function findScoutBone(root: THREE.Object3D, name: ScoutBoneId): THREE.Bo
   return found
 }
 
-export function isHarborScoutRigged(root: THREE.Object3D): boolean {
-  return Boolean(root.userData.scoutRigged)
-}
-
 function distToSegment(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number {
   const ab = b.clone().sub(a)
   const len = ab.length()

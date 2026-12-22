@@ -10,7 +10,6 @@ import {
   type HarborRpgCraftRecipe,
   type HarborRpgItemId,
   type HarborRpgProfessionId,
-  type HarborRpgZoneId,
 } from './harborRpgData'
 import {
   addRpgInventoryItem,
@@ -90,25 +89,6 @@ export function sanitizeRpgMarketListings(raw: unknown): HarborRpgMarketListing[
     })
   }
   return out
-}
-
-export function nearestGatherNode(
-  zone: HarborRpgZoneId,
-  x: number,
-  z: number,
-  maxDist = 2.2,
-) {
-  let best = null as (typeof HARBOR_RPG_GATHER_NODES)[number] | null
-  let bestD = maxDist
-  for (const n of HARBOR_RPG_GATHER_NODES) {
-    if (n.zone !== zone) continue
-    const d = Math.hypot(n.x - x, n.z - z)
-    if (d < bestD) {
-      bestD = d
-      best = n
-    }
-  }
-  return best
 }
 
 export function gatherRpgNode(
@@ -231,19 +211,3 @@ export function buyRpgMarketListing(
   return { ok: true, bag: next }
 }
 
-/** Soft merge remote market listings into local view (other sellers). */
-export function mergeRemoteMarketListings(
-  local: HarborRpgMarketListing[],
-  remote: HarborRpgMarketListing[],
-  selfId: string,
-): HarborRpgMarketListing[] {
-  const map = new Map<string, HarborRpgMarketListing>()
-  for (const l of local) map.set(l.id, l)
-  for (const l of remote) {
-    if (l.sellerId === selfId) continue
-    map.set(l.id, l)
-  }
-  return [...map.values()]
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, HARBOR_RPG_MAX_MARKET_LISTINGS)
-}

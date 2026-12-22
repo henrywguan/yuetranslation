@@ -69,7 +69,6 @@ export const HARBOR_RPG_MAX_CHARS = 2
 export const HARBOR_RPG_MAX_INV_STACKS = 32
 export const HARBOR_RPG_MAX_BANK_STACKS = 40
 export const HARBOR_RPG_SHRINE_XP = 25
-export const HARBOR_RPG_DUMMY_GOLD = 3
 export const HARBOR_RPG_BASE_HP = 40
 export const HARBOR_RPG_HP_PER_LEVEL = 8
 

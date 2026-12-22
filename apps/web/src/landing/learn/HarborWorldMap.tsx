@@ -14,10 +14,8 @@ import {
 } from './harborWorldMapNodes'
 import type { HarborProgress } from './progressMerge'
 
-export const HARBOR_CONTINENT_VOYAGE_ART = '/assets/harbor-quest/world-map/harbor-continent-voyage.png'
-export const HARBOR_CONTINENT_GUAN_ART = '/assets/harbor-quest/world-map/harbor-continent-guan.png'
-export const HARBOR_CONTINENT_VOYAGE_GLB = '/assets/harbor-quest/world-map/harbor-continent-voyage.glb'
-export const HARBOR_CONTINENT_GUAN_GLB = '/assets/harbor-quest/world-map/harbor-continent-guan.glb'
+const HARBOR_CONTINENT_VOYAGE_ART = '/assets/harbor-quest/world-map/harbor-continent-voyage.png'
+const HARBOR_CONTINENT_GUAN_ART = '/assets/harbor-quest/world-map/harbor-continent-guan.png'
 
 const ZOOM_MIN = 1
 const ZOOM_MAX = 3.2

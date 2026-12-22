@@ -101,7 +101,3 @@ export async function loadHarborGlb(
   return g ? g.clone(true) : null
 }
 
-/** Clear loader cache (dev hot-reload / asset swap). */
-export function clearHarborGlbCache(): void {
-  cache.clear()
-}

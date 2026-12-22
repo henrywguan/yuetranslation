@@ -13,7 +13,7 @@ export type HarborTextureRevampOpts = {
   blackLift?: number
 }
 
-export const HARBOR_TEXTURE_REVAMP = {
+const HARBOR_TEXTURE_REVAMP = {
   saturation: 1.26,
   blackLift: 0.06,
 } as const
@@ -106,13 +106,3 @@ export function revampHarborAlbedoRgba(
   }
 }
 
-/** Apply the painterly flatten to a Harbor DataTexture (mutates the pixel buffer). */
-export function revampHarborDataTexture(tex: THREE.DataTexture, opts: HarborTextureRevampOpts = {}): THREE.DataTexture {
-  const img = tex.image as { data: Uint8Array; width: number; height: number }
-  if (!img?.data || !img.width || !img.height) return tex
-  if (tex.userData.harborTextureRevamped) return tex
-  revampHarborAlbedoRgba(img.data, img.width, img.height, opts)
-  tex.userData.harborTextureRevamped = true
-  tex.needsUpdate = true
-  return tex
-}

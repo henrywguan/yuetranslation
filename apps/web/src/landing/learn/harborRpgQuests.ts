@@ -2,7 +2,6 @@
  * HarborRPG quest gating helpers — catalog lives in harborRpgData.ts.
  */
 import {
-  HARBOR_RPG_QUESTS,
   harborRpgQuestById,
   type HarborRpgQuestId,
 } from './harborRpgData'
@@ -27,20 +26,3 @@ export function harborRpgQuestUnlocked(
   return req.every((id) => harborRpgQuestClaimed(bag, id as HarborRpgQuestId))
 }
 
-export function harborRpgAvailableQuests(bag: HarborRpgBag) {
-  return HARBOR_RPG_QUESTS.filter((q) => harborRpgQuestUnlocked(bag, q.id))
-}
-
-export function harborRpgChapterProgress(bag: HarborRpgBag): {
-  claimed: number
-  total: number
-} {
-  const story = HARBOR_RPG_QUESTS.filter(
-    (q) => 'chapter' in q && typeof q.chapter === 'string' && q.chapter.startsWith('ch-'),
-  )
-  let claimed = 0
-  for (const q of story) {
-    if (harborRpgQuestClaimed(bag, q.id)) claimed += 1
-  }
-  return { claimed, total: story.length }
-}

@@ -37,9 +37,6 @@ export const HARBOR_CAMERA_FAR_IOS = 95
 export const HARBOR_IOS_DRAW_RADIUS = 22
 export const HARBOR_IOS_DRAW_RADIUS_ZOOMED = 15
 
-/** V2 kits iPhone may still instance (the canoe only). */
-export const HARBOR_V2_IOS_KEEP = ['canoe'] as const
-
 /** Kits we do not even fetch on iPhone — landmarks use craft so Save Shack is safe. */
 export const HARBOR_V2_IOS_SKIP_PRELOAD = [
   'willow',

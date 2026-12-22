@@ -1358,11 +1358,6 @@ export function harborRpgSkillRankFromXp(xp: number): number {
   return Math.min(HARBOR_RPG_SKILL_RANK_CAP, 1 + Math.floor(Math.sqrt(n / 18)))
 }
 
-export function harborRpgSkillXpToRank(rank: number): number {
-  const r = Math.max(1, Math.min(HARBOR_RPG_SKILL_RANK_CAP, Math.floor(rank)))
-  return Math.floor(18 * (r - 1) * (r - 1))
-}
-
 /** Talent points earned: 1 at level 1, then +1 every 2 levels, prestige bonus. */
 export function harborRpgTalentPointsEarned(classLevel: number, prestige: number): number {
   const lv = Math.max(1, Math.floor(classLevel))

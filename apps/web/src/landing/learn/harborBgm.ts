@@ -504,6 +504,3 @@ export function releaseHarborBgmDuck(): void {
   restoreHarborBgmIfClear()
 }
 
-export function harborBgmDuckHeld(): boolean {
-  return duckHoldCount > 0
-}

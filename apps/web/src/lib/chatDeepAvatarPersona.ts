@@ -5,8 +5,6 @@
  */
 import {
   CHAT_DEEP_AVATAR_CHARACTER_LABEL,
-  CHAT_DEEP_AVATAR_CHARACTERS,
-  CHAT_DEEP_AVATAR_SOLOS,
   normalizeChatDeepAvatarCelebrateMode,
   normalizeChatDeepAvatarCharacter,
   type ChatDeepAvatarCelebrateMode,
@@ -421,17 +419,6 @@ export function applyChatDeepAvatarCloudPrefs(
   }
 }
 
-export function markChatDeepAvatarLocalPrefsUpdated() {
-  try {
-    localStorage.setItem('yue-deepseek-chat-avatar-cloud-updated-v1', new Date().toISOString())
-  } catch {
-    /* ignore */
-  }
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(CHAT_DEEP_AVATAR_PREFS_CHANGED_EVENT))
-  }
-}
-
 export function isChatDeepAvatarShowcaseMood(raw: unknown): raw is ChatDeepAvatarShowcaseMood {
   return CHAT_DEEP_AVATAR_SHOWCASE_IDS.includes(raw as ChatDeepAvatarShowcaseMood)
 }
@@ -527,12 +514,3 @@ export function buildChatDeepAvatarPersonaPromptBlock(opts: {
   return lines.join('\n')
 }
 
-/** Ensure every picker id is listed (for smokes). */
-export function assertShowcaseCoversCharacters(): ChatDeepAvatarCharacterId[] {
-  return [...CHAT_DEEP_AVATAR_CHARACTERS]
-}
-
-/** Solo ids that own rename / VO folders. */
-export function assertShowcaseCoversSolos(): ChatDeepAvatarSoloId[] {
-  return [...CHAT_DEEP_AVATAR_SOLOS]
-}

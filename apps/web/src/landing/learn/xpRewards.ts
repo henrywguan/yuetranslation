@@ -1,5 +1,4 @@
 import type { HarborLevel } from './curriculum'
-import type { HarborProgress } from './progressMerge'
 
 /** Base XP for clearing a pier the first time. */
 export function missionBaseXp(level: HarborLevel): number {
@@ -17,10 +16,6 @@ export function missionXpAward(baseXp: number, priorClears: number): number {
   const base = Math.max(0, Math.floor(baseXp))
   if (priorClears <= 0) return base
   return Math.floor(base * 0.5)
-}
-
-export function priorMissionClears(progress: HarborProgress, levelId: string): number {
-  return progress.missionClears[levelId] ?? 0
 }
 
 /** Soft sailor level from lifetime XP (cosmetic). */

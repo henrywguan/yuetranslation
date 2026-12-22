@@ -12,9 +12,6 @@ export type IntroContainSize = {
   scale: number
 }
 
-/** @deprecated Alias — prefer IntroContainSize (contain fit, not cover). */
-export type IntroCoverSize = IntroContainSize
-
 /** Contain scale so the media fully fits inside `stageW`×`stageH` (may letterbox). */
 export function introContainSize(
   stageW: number,
@@ -34,9 +31,6 @@ export function introContainSize(
   }
 }
 
-/** @deprecated Prefer introContainSize. */
-export const introCoverSize = introContainSize
-
 /** True when the sized media fits entirely inside the stage (no overflow crop). */
 export function introContainFitsStage(
   stageW: number,
@@ -45,9 +39,6 @@ export function introContainFitsStage(
 ): boolean {
   return sized.width <= stageW + 1 && sized.height <= stageH + 1
 }
-
-/** @deprecated Prefer introContainFitsStage. */
-export const introCoverFillsStage = introContainFitsStage
 
 const DEFAULT_INTRO_MEDIA_W = 1080
 const DEFAULT_INTRO_MEDIA_H = 1920
@@ -89,6 +80,3 @@ export function layoutIntroContainElement(
   el.style.objectPosition = 'center center'
   return sized
 }
-
-/** @deprecated Prefer layoutIntroContainElement. */
-export const layoutIntroCoverElement = layoutIntroContainElement

@@ -141,10 +141,6 @@ export const CHAT_DEEP_AVATAR_DEEP_MS = 15_000
 /** Ask / very short wins latch `proud` instead of celebrate. */
 export const CHAT_DEEP_AVATAR_SHORT_MS = 4_000
 
-export function isChatDeepAvatarSoloId(raw: unknown): raw is ChatDeepAvatarSoloId {
-  return raw === 'boy' || raw === 'girl'
-}
-
 export function isChatDeepAvatarBothMode(character: ChatDeepAvatarCharacterId): boolean {
   return character === 'both'
 }
@@ -243,8 +239,6 @@ export function writeChatDeepAvatarCelebrateMode(mode: ChatDeepAvatarCelebrateMo
 export type ChatDeepAvatarDockMode = 'bar' | 'stage'
 
 export const CHAT_DEEP_AVATAR_DOCK_KEY = 'yue-deepseek-chat-avatar-dock-v1'
-
-export const CHAT_DEEP_AVATAR_DOCK_MODES: readonly ChatDeepAvatarDockMode[] = ['bar', 'stage'] as const
 
 export function normalizeChatDeepAvatarDockMode(raw: unknown): ChatDeepAvatarDockMode {
   const v = String(raw || '')
@@ -384,31 +378,11 @@ export function chatDeepAvatarIntroSrc(character: ChatDeepAvatarCharacterId): st
 }
 
 /**
- * Optional still asset path (committed under public/). Intro overlay no longer
- * applies this as `video.poster` — a static hold looked like a broken load.
- */
-export function chatDeepAvatarIntroPosterSrc(character: ChatDeepAvatarCharacterId): string | null {
-  const id = chatDeepAvatarPrimarySolo(normalizeChatDeepAvatarCharacter(character))
-  return `${CHAT_DEEP_AVATAR_DIR[id]}/intro-poster.jpg`
-}
-
-/**
  * Whether this character has a shipped fullscreen intro clip.
  * Plays on every `#/chat` mount (no once-per-character localStorage latch).
  */
 export function shouldPlayChatDeepAvatarIntro(character: ChatDeepAvatarCharacterId): boolean {
   return Boolean(chatDeepAvatarIntroSrc(character))
-}
-
-/** All mood + poster paths for a solo character (smoke / preload). */
-export function chatDeepAvatarAssetPaths(character: ChatDeepAvatarSoloId): string[] {
-  const dir = CHAT_DEEP_AVATAR_DIR[character]
-  return [...ASSET_MOODS.map((m) => `${dir}/deep-${m}.gif`), `${dir}/deep-bust.png`]
-}
-
-/** Pair clip paths under `both/` (smoke / preload). */
-export function chatDeepAvatarPairAssetPaths(): string[] {
-  return CHAT_DEEP_AVATAR_PAIR_CLIPS.map((c) => chatDeepAvatarPairSrc(c))
 }
 
 export type ChatDeepAvatarOutroPickInput = {

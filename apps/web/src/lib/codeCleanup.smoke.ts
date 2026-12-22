@@ -36,4 +36,28 @@ assert.doesNotMatch(glb, /HARBOR_CANOE_GLB_SINK_Y|isHarborScoutGlbCached/, 'depr
 assert.doesNotMatch(progress, /export function resetHarborProgress|export function setHarborLocalUsername/, 'unused Harbor progress helpers removed')
 assert.doesNotMatch(ladder, /export function resolvePracticePartnerMove/, 'unused web ladder move resolver removed')
 
+const avatarSignals = readFileSync(join(here, 'chatDeepAvatarSignals.ts'), 'utf8')
+assert.doesNotMatch(avatarSignals, /export function getChatDeepAvatarSignals/, 'unused signals getter removed')
+
+const avatarPersona = readFileSync(join(here, 'chatDeepAvatarPersona.ts'), 'utf8')
+assert.doesNotMatch(
+  avatarPersona,
+  /export function markChatDeepAvatarLocalPrefsUpdated|export function assertShowcaseCovers/,
+  'unused avatar persona helpers removed',
+)
+
+const introLayout = readFileSync(join(here, 'chatDeepAvatarIntroLayout.ts'), 'utf8')
+assert.doesNotMatch(introLayout, /introCoverSize|layoutIntroCoverElement|IntroCoverSize/, 'deprecated intro cover aliases removed')
+
+const apiSrc = readFileSync(join(here, 'api.ts'), 'utf8')
+assert.doesNotMatch(
+  apiSrc,
+  /export async function fetchDeepseekChatPluginKeys|export async function openChatGithubPr/,
+  'unused chat API client wrappers removed',
+)
+
+assert.doesNotMatch(progress, /export function hitHarborRpgDummy/, 'unused Harbor RPG dummy helper removed')
+const celMat = readFileSync(join(here, '../landing/learn/harborCelMaterial.ts'), 'utf8')
+assert.doesNotMatch(celMat, /applyHarborCelNightRim|setHarborCelRim/, 'unused Harbor cel rim helpers removed')
+
 console.log('codeCleanup.smoke: ok')

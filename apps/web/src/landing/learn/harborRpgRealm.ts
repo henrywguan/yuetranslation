@@ -36,20 +36,6 @@ export const HARBOR_RPG_META = { en: 'HarborRPG', zh: '冒險洲' } as const
 
 /** @deprecated use HARBOR_RPG_ZONE_BOUNDS — kept for smoke / minimap imports */
 export const HARBOR_RPG_BOUNDS = HARBOR_RPG_ZONE_BOUNDS
-export const HARBOR_RPG_SPAWN = HARBOR_RPG_ZONE_SPAWN.meadow
-export const HARBOR_RPG_LOOK = {
-  ...HARBOR_RPG_ZONE_META.meadow.look,
-  amb: 0xfff4e8,
-  ambI: 1.35,
-  sun: 0xffe8c0,
-  sunI: 2.4,
-  hemiSky: 0xd8ecff,
-  hemiGround: 0x4a7a48,
-  hemiI: 0.95,
-  grassDeep: 0x2a7038,
-  shrine: 0xc8b898,
-  dummy: 0xb08060,
-} as const
 
 export { HARBOR_RPG_SHRINE, HARBOR_RPG_QUEST_EXIT as HARBOR_RPG_RETURN }
 
@@ -674,11 +660,6 @@ export function buildRpgZoneScene(zone: HarborRpgZoneId = 'meadow'): THREE.Group
   root.userData.rpgLook = look
   root.userData.rpgSpawn = HARBOR_RPG_ZONE_SPAWN[zone]
   return root
-}
-
-/** @deprecated alias — builds meadow for older smokes */
-export function buildRpgContinentScene(): THREE.Group {
-  return buildRpgZoneScene('meadow')
 }
 
 export function buildRpgMonsterObject(m: HarborRpgMonsterRuntime): THREE.Group {

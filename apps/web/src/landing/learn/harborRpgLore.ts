@@ -66,9 +66,3 @@ export const HARBOR_RPG_CHAPTERS = [
 ] as const
 
 export type HarborRpgChapterId = (typeof HARBOR_RPG_CHAPTERS)[number]['id']
-
-export function harborRpgChapterByDungeon(
-  dungeon: string,
-): (typeof HARBOR_RPG_CHAPTERS)[number] | null {
-  return HARBOR_RPG_CHAPTERS.find((c) => c.dungeon === dungeon) ?? null
-}

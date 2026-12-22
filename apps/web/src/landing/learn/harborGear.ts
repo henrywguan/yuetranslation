@@ -165,13 +165,6 @@ export const HARBOR_GEAR_SLOTS: readonly HarborGearSlot[] = [
   'lantern',
 ] as const
 
-export const HARBOR_GEAR_TIER_ORDER: readonly HarborGearTier[] = [
-  'common',
-  'mid',
-  'high',
-  'vip',
-] as const
-
 export const HARBOR_GEAR_TIER_LABEL: Record<HarborGearTier, { en: string; zh: string }> = {
   common: { en: 'Common', zh: '普通' },
   mid: { en: 'Mid', zh: '中階' },

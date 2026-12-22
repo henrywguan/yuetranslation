@@ -308,13 +308,6 @@ export function resetRpgCombatSessionCd() {
   for (const k of Object.keys(abilityCds)) abilityCds[k] = 0
 }
 
-export function getRpgCombatCds(): {
-  gcdRemaining: number
-  abilityCds: Record<string, number>
-} {
-  return { gcdRemaining: playerGcd, abilityCds: { ...abilityCds } }
-}
-
 function applyKillRewards(
   bag: HarborRpgBag,
   kind: HarborRpgMonsterKind,

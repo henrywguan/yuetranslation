@@ -264,6 +264,3 @@ export function takePrimedChatDeepAvatarIntro(
   return out
 }
 
-export function peekPrimedChatDeepAvatarIntro(): PrimedChatIntro | null {
-  return primed
-}

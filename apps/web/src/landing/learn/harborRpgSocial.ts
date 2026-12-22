@@ -67,15 +67,6 @@ export function createRpgParty(leaderId: string, leaderName: string): HarborRpgP
   }
 }
 
-/** @deprecated local-only helper — prefer createRpgParty */
-export function emptyRpgParty(leaderName: string): HarborRpgPartyState {
-  return createRpgParty('local', leaderName)
-}
-
-export function toggleRpgFinderLooking(party: HarborRpgPartyState): HarborRpgPartyState {
-  return { ...party, looking: !party.looking }
-}
-
 /** Soft ready check — one sailor flips their own flag and the party broadcasts. */
 export function setRpgMemberReady(
   party: HarborRpgPartyState,
@@ -148,17 +139,6 @@ export function acceptRpgPartyInvite(
     members: [...party.members, { userId, name }],
     looking: false,
   }
-}
-
-export function leaveRpgParty(
-  party: HarborRpgPartyState,
-  userId: string,
-): HarborRpgPartyState | null {
-  const members = party.members.filter((m) => m.userId !== userId)
-  if (members.length === 0) return null
-  const leaderId =
-    party.leaderId === userId ? members[0]!.userId : party.leaderId
-  return { ...party, leaderId, members }
 }
 
 export function openRpgLootRoll(opts: {

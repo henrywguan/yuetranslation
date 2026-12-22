@@ -44,16 +44,6 @@ export function saveChatGateSession(token: string, exp: number): void {
   window.dispatchEvent(new Event(EVENT))
 }
 
-export function clearChatGateSession(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return
-  try {
-    window.localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    /* ignore */
-  }
-  window.dispatchEvent(new Event(EVENT))
-}
-
 export function subscribeChatGateSession(cb: () => void): () => void {
   if (typeof window === 'undefined') return () => {}
   const onStorage = (e: StorageEvent) => {

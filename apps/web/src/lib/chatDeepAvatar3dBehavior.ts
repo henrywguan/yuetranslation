@@ -42,9 +42,6 @@ export const CHAT_DEEP_AVATAR_3D_BEHAVIOR_ALIASES: Record<
   deskNap: ['DeskNap', 'Sleep_on_Desk', 'Sit_and_Doze_Off', 'Sit', 'Sleepy', 'Idle'],
 }
 
-/** Moods that briefly pause ambient AI (play-bus / FSM overrides). */
-export const CHAT_DEEP_AVATAR_3D_MOOD_OVERRIDE_MS = 4200
-
 /**
  * Soft / resting moods keep ambient AI running. Active show moods pause it.
  * `idle` / `think` (composer draft) / `sleepy` still allow wander between beats.
