@@ -76,6 +76,7 @@ import {
   adminBugReportAiAnswer,
   adminBugReportResendEmail,
   adminGetIncidentBanner,
+  adminGetDeepSeekBalance,
   adminPatchIncidentBanner,
   adminExportUsersCsv,
   adminListAudit,
@@ -2088,6 +2089,7 @@ app.get('/api/admin/bug-reports', adminListBugReports)
 app.patch('/api/admin/bug-reports/:reportId/status', adminPatchBugReportStatus)
 app.post('/api/admin/bug-reports/:reportId/ai-answer', adminBugReportAiAnswer)
 app.post('/api/admin/bug-reports/:reportId/resend-email', adminBugReportResendEmail)
+app.get('/api/admin/deepseek-balance', adminGetDeepSeekBalance)
 app.get('/api/admin/incident-banner', adminGetIncidentBanner)
 app.patch('/api/admin/incident-banner', adminPatchIncidentBanner)
 app.post('/api/admin/resend-audience/sync', adminSyncResendAudience)

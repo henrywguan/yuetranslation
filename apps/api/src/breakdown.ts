@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { env, llmChatExtras } from './env.js'
 import { openaiClientWithKey } from './openaiClient.js'
+import { scaledBreakdownMaxTokens } from './translateBudget.js'
 import { lookupGloss, lookupHeadword } from './canto/gloss.js'
 import { hasHan, isHanChar } from './canto/han.js'
 import { scrubMandarinToYue } from './canto/scrub.js'
@@ -326,7 +327,7 @@ async function englishBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -389,7 +390,7 @@ async function yueBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 600,
+      max_tokens: scaledBreakdownMaxTokens(600, trimmed),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: trimmed },
@@ -445,7 +446,7 @@ async function tlBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -600,7 +601,7 @@ async function philippineRegionalBreakdown(text: string, lang: 'ceb' | 'ilo' | '
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -663,7 +664,7 @@ async function esBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -725,7 +726,7 @@ async function esesBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -819,7 +820,7 @@ async function viBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -949,7 +950,7 @@ async function thBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -1044,7 +1045,7 @@ async function loBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -1138,7 +1139,7 @@ async function koBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -1232,7 +1233,7 @@ async function hiBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -1345,7 +1346,7 @@ async function arBreakdown(text: string, lang: 'ar' | 'arsa') {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -1430,7 +1431,7 @@ async function wuuBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 600,
+      max_tokens: scaledBreakdownMaxTokens(600, trimmed),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: trimmed },
@@ -1553,7 +1554,7 @@ async function hanTopolectBreakdown(
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 600,
+      max_tokens: scaledBreakdownMaxTokens(600, trimmed),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: trimmed },
@@ -1759,7 +1760,7 @@ async function latinVoiceBreakdown(text: string, lang: LatinVoiceBreakdownLang) 
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -1849,7 +1850,7 @@ async function jaBreakdown(text: string) {
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -1942,7 +1943,7 @@ async function scriptVoiceBreakdown(
     const completion = await client.chat.completions.create({
       model: env.openaiModel,
       temperature: 0.2,
-      max_tokens: 700,
+      max_tokens: scaledBreakdownMaxTokens(700, text),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },

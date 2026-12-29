@@ -5,6 +5,7 @@
  */
 import { env, llmChatExtras } from './env.js'
 import { openaiClient } from './openaiClient.js'
+import { createTranslateCompletion } from './translateBudget.js'
 import {
   dictionaryTranslate,
   looksLikeGlossDump,
@@ -208,7 +209,7 @@ export async function translateTopolectTextOnly(opts: {
       '- alternativeRomanizations[i] must match alternatives[i]; use empty string if unsure.',
       '- No markdown, no explanation.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 450,
@@ -236,7 +237,7 @@ export async function translateTopolectTextOnly(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English>", "..."],"definition":"<short Chinese gloss of the English>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -270,7 +271,7 @@ export async function translateTopolectTextOnly(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.2,
       max_tokens: 400,

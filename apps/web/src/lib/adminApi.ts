@@ -309,6 +309,33 @@ export async function resendBugReportEmail(
   return data as { ok: boolean }
 }
 
+export type AdminDeepSeekBalance =
+  | {
+      status: 'ok'
+      available: boolean
+      low: boolean
+      balances: {
+        currency: string
+        total: number
+        granted: number
+        toppedUp: number
+        lowThreshold: number
+      }[]
+      checkedAt: string
+    }
+  | { status: 'unsupported' | 'unconfigured' | 'error'; message: string }
+
+export async function fetchAdminDeepSeekBalance(): Promise<AdminDeepSeekBalance> {
+  const res = await adminFetch('/admin/deepseek-balance')
+  const data = (await res.json().catch(() => ({}))) as Partial<AdminDeepSeekBalance> & {
+    message?: string
+  }
+  if (!res.ok || !data.status || (data.status === 'ok' && !Array.isArray(data.balances))) {
+    throw new Error(data.message || 'Failed to load DeepSeek balance')
+  }
+  return data as AdminDeepSeekBalance
+}
+
 export type { IncidentBannerSettings } from './types'
 
 export async function fetchAdminIncidentBanner(): Promise<{

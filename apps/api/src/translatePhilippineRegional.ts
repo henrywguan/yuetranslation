@@ -5,6 +5,11 @@
 import { env, llmChatExtras } from './env.js'
 import { openaiClient } from './openaiClient.js'
 import {
+  createTranslateCompletion,
+  looksLikeJsonPayload,
+  recoverTranslatePayload,
+} from './translateBudget.js'
+import {
   dictionaryTranslate,
   looksLikeGlossDump,
   uniqStrings,
@@ -116,13 +121,19 @@ function parsePayload(
       translation?: unknown
       definition?: unknown
       text?: unknown
+      primary?: unknown
     }
-    const textCandidate = asTrimmedString(parsed.translation) || asTrimmedString(parsed.text)
+    const textCandidate =
+      asTrimmedString(parsed.translation) || asTrimmedString(parsed.text) || asTrimmedString(parsed.primary)
     return {
       text: textCandidate || fallbackText,
       definition: asTrimmedString(parsed.definition) || fallbackDefinition,
     }
   } catch {
+    if (looksLikeJsonPayload(cleaned)) {
+      const salvaged = recoverTranslatePayload(cleaned)
+      return parsePayload(salvaged ? JSON.stringify(salvaged) : '', fallbackText, fallbackDefinition)
+    }
     return { text: cleaned || fallbackText, definition: fallbackDefinition }
   }
 }
@@ -150,6 +161,10 @@ function parseAltsPayload(
       definition: asTrimmedString(parsed.definition),
     }
   } catch {
+    if (looksLikeJsonPayload(cleaned)) {
+      const salvaged = recoverTranslatePayload(cleaned)
+      return parseAltsPayload(salvaged ? JSON.stringify(salvaged) : '', fallback)
+    }
     return { text: cleaned || fallback, alternatives: [], definition: '' }
   }
 }
@@ -257,7 +272,7 @@ export async function translatePhilippineRegional(opts: {
   let definition = fallbackDefinition
 
   if (wantAlts && toRegional) {
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.4,
       max_tokens: 400,
@@ -274,7 +289,7 @@ export async function translatePhilippineRegional(opts: {
     alternatives = parsed.alternatives
     if (parsed.definition) definition = parsed.definition
   } else if (wantAlts && !toRegional) {
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -291,7 +306,7 @@ export async function translatePhilippineRegional(opts: {
     alternatives = parsedEn.alternatives.filter((a) => a && !hasHan(a))
     if (parsedEn.definition) definition = parsedEn.definition
   } else {
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.25,
       max_tokens: 400,

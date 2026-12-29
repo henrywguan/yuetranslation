@@ -15,6 +15,7 @@ import {
   downloadAdminUsersCsv,
   fetchAdminAudit,
   fetchAdminBugReports,
+  fetchAdminDeepSeekBalance,
   fetchAdminMe,
   fetchAdminUserUsage,
   fetchAdminUsers,
@@ -24,6 +25,7 @@ import {
   patchAdminIncidentBanner,
   type AdminAuditEntry,
   type AdminBugReport,
+  type AdminDeepSeekBalance,
   type AdminListQuery,
   type AdminUser,
   type AdminUsageMonth,
@@ -146,6 +148,67 @@ function AdminHarborQuestLink({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+function formatBalance(amount: number, currency: string): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount)
+}
+
+function AdminDeepSeekBalanceRow({
+  balance,
+  loading,
+  onRefresh,
+}: {
+  balance: AdminDeepSeekBalance | null
+  loading: boolean
+  onRefresh: () => void
+}) {
+  const ok = balance?.status === 'ok' ? balance : null
+  const first = ok?.balances[0]
+  return (
+    <div className="admin-balance" aria-live="polite">
+      <div className="admin-balance-row">
+        <span className="admin-balance-label">DeepSeek balance</span>
+        {!balance ? <span className="admin-muted">Checking…</span> : null}
+        {ok
+          ? ok.balances.map((b) => (
+              <span key={b.currency} className="admin-muted">
+                <strong className="admin-balance-amount">{formatBalance(b.total, b.currency)}</strong>
+                {' · '}
+                {formatBalance(b.toppedUp, b.currency)} topped up,{' '}
+                {formatBalance(b.granted, b.currency)} granted
+              </span>
+            ))
+          : null}
+        {ok && !first ? <span className="admin-muted">No balance reported</span> : null}
+        {balance && balance.status !== 'ok' ? (
+          <span className="admin-muted">{balance.message}</span>
+        ) : null}
+        {balance && (ok || balance.status === 'error') ? (
+          <button
+            type="button"
+            className="admin-link-btn"
+            disabled={loading}
+            onClick={onRefresh}
+          >
+            {loading ? 'Checking…' : ok ? 'Refresh' : 'Retry'}
+          </button>
+        ) : null}
+      </div>
+      {ok?.low ? (
+        <p className="admin-error admin-balance-warning" role="alert">
+          {!ok.available
+            ? 'DeepSeek reports this balance is too low for API calls. Translation and chat may be failing. Top up now.'
+            : first
+              ? `Low balance (below ${formatBalance(first.lowThreshold, first.currency)}). Top up DeepSeek before translation and chat stop working.`
+              : 'DeepSeek reported no funds. Top up before translation and chat stop working.'}{' '}
+          <a href="https://platform.deepseek.com/top_up" target="_blank" rel="noreferrer">
+            Open DeepSeek billing
+          </a>
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function todayYmdUtc(): string {
   const d = new Date()
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
@@ -237,6 +300,8 @@ export function AdminPage() {
   const [incidentEnabled, setIncidentEnabled] = useState(false)
   const [incidentBusy, setIncidentBusy] = useState(false)
   const [incidentMsg, setIncidentMsg] = useState('')
+  const [deepseekBalance, setDeepseekBalance] = useState<AdminDeepSeekBalance | null>(null)
+  const [balanceLoading, setBalanceLoading] = useState(false)
   const loadBootstrap = useYueStore((s) => s.loadBootstrap)
   const [resetUser, setResetUser] = useState<AdminUser | null>(null)
 
@@ -276,6 +341,21 @@ export function AdminPage() {
       cancelled = true
     }
   }, [gate])
+
+  const reloadDeepseekBalance = useCallback(async () => {
+    setBalanceLoading(true)
+    try {
+      setDeepseekBalance(await fetchAdminDeepSeekBalance())
+    } catch {
+      setDeepseekBalance({ status: 'error', message: 'Could not load the DeepSeek balance.' })
+    } finally {
+      setBalanceLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (gate === 'ok') void reloadDeepseekBalance()
+  }, [gate, reloadDeepseekBalance])
 
   useEffect(() => {
     if (!navOpen) return
@@ -778,6 +858,11 @@ export function AdminPage() {
             experiencing issues and is being worked on.”
           </p>
           {incidentMsg ? <p className="admin-muted">{incidentMsg}</p> : null}
+          <AdminDeepSeekBalanceRow
+            balance={deepseekBalance}
+            loading={balanceLoading}
+            onRefresh={() => void reloadDeepseekBalance()}
+          />
         </section>
       ) : null}
 

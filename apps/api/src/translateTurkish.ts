@@ -4,6 +4,7 @@
  */
 import { env, llmChatExtras } from './env.js'
 import { openaiClient } from './openaiClient.js'
+import { createTranslateCompletion } from './translateBudget.js'
 import { dictionaryTranslate } from './canto/dictionary.js'
 import { looksLikeGlossDump } from '@jyut/shared/glossDump'
 import { hasHan } from './canto/han.js'
@@ -100,7 +101,7 @@ export async function translateTurkish(opts: {
             '{"primary":"<best colloquial Turkish>","alternatives":["<other natural variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants. No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -124,7 +125,7 @@ export async function translateTurkish(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Turkish gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -165,7 +166,7 @@ export async function translateTurkish(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toTr && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,

@@ -395,6 +395,34 @@
   font-weight: 600;
 }
 
+.admin-balance {
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--glass-border);
+}
+
+.admin-balance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.9rem;
+}
+
+.admin-balance-label,
+.admin-balance-amount {
+  color: var(--ink-bright);
+  font-weight: 650;
+}
+
+.admin-balance-warning {
+  margin: 0.7rem 0 0;
+}
+
+.admin-balance-warning a {
+  color: inherit;
+  font-weight: 650;
+}
+
 .admin-btn,
 .admin-link-btn,
 .admin-sort,

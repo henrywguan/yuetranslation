@@ -56,6 +56,11 @@ export const env = {
   /** OpenAI-compatible base URL (e.g. https://api.deepseek.com/v1). Empty = official OpenAI. */
   openaiBaseUrl: trimUrl(process.env.OPENAI_BASE_URL || ''),
   openaiModel: (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim(),
+  /** Admin warns below this DeepSeek balance in USD (CNY balances use ~7x). */
+  deepseekLowBalanceUsd: (() => {
+    const n = Number(process.env.YUE_DEEPSEEK_LOW_BALANCE_USD)
+    return Number.isFinite(n) && n > 0 ? n : 5
+  })(),
   /**
    * DeepSeek Chat (#/chat) model. Defaults to `deepseek-flash` on DeepSeek hosts
    * so Solo/Cam can keep a different OPENAI_MODEL.
@@ -423,6 +428,16 @@ function usesDeepSeekThinking() {
 export function llmChatExtras(): Record<string, unknown> {
   if (!usesDeepSeekThinking()) return {}
   return { thinking: { type: 'disabled' } }
+}
+
+/** True for the official DeepSeek API host (where `thinking` and `/user/balance` apply). */
+export function isDeepSeekApiHost(baseUrl: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(baseUrl.trim())
+    return protocol === 'https:' && hostname === 'api.deepseek.com'
+  } catch {
+    return false
+  }
 }
 
 export function cloudReady() {
