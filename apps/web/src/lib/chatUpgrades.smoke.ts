@@ -10,7 +10,7 @@ const store = new Map<string, string>()
 
 const h = await import('./chatHistory.js')
 const prefs = await import('./chatUiPrefs.js')
-const { buildImageGalleries, buildToolCards } = await import('./chatToolCards.js')
+const { GALLERY_LOAD_ATTEMPTS, galleryRetryDelayMs, buildImageGalleries, buildToolCards } = await import('./chatToolCards.js')
 const { matchesSearch } = await import('./chatInbox.js')
 const { CHAT_ATTACH_ACCEPT, isChatUserDataFile } = await import('./chatFileTypes.js')
 
@@ -50,6 +50,9 @@ assert.equal(live!.items.length, 1)
 assert.equal(live!.items[0]!.siteName, 'example.com')
 assert.equal(live!.items[0]!.expired, false)
 assert.equal(buildImageGalleries([step], undefined, 1_000)[0]!.items[0]!.expired, true)
+// At a 30% success rate per try, over 98% of tiles should still load.
+assert.ok(0.7 ** GALLERY_LOAD_ATTEMPTS < 0.02)
+assert.ok(galleryRetryDelayMs(20, 1) <= 1000)
 assert.equal(
   buildImageGalleries([{ ...step, expiresAt: undefined }], 1, 8 * 86_400_000)[0]!.items[0]!.expired,
   true,
@@ -65,11 +68,25 @@ assert.ok(matchesSearch(t3.title, 'harbour', t3.id, hits))
 assert.ok(!matchesSearch('Other', 'harbour', 'nope', hits))
 
 // Voice
-assert.equal(prefs.readChatReadAloudVoice(), 'stella')
+const { deepseekVoiceSupports, splitReadAloudChunks } = await import('./chatReadAloud.js')
+assert.equal(prefs.readChatReadAloudVoice(), 'standard')
+assert.equal(prefs.readChatAutoSpeakVoice(), 'stella')
 prefs.writeChatReadAloudVoice('tide')
 assert.equal(prefs.readChatReadAloudVoice(), 'tide')
+assert.equal(prefs.readChatAutoSpeakVoice(), 'tide')
 store.set(prefs.CHAT_READ_ALOUD_VOICE_KEY, 'bogus')
-assert.equal(prefs.readChatReadAloudVoice(), 'stella')
+assert.equal(prefs.readChatReadAloudVoice(), 'standard')
+assert.ok(deepseekVoiceSupports('The ferry leaves at noon.', 'en'))
+assert.ok(deepseekVoiceSupports('今日天氣好好，我哋去坐船啦。', 'cmn'))
+assert.ok(!deepseekVoiceSupports('Привет, как дела у тебя сегодня?', 'en'))
+assert.ok(!deepseekVoiceSupports('Hola', 'es'))
+const reply = 'The ferry crosses the harbour every ten minutes. '.repeat(60)
+const chunks = splitReadAloudChunks(reply)
+assert.ok(chunks[0]!.length <= 240 && chunks.every((c) => c.length <= 600))
+assert.equal(chunks.join(' ').replace(/\s+/g, ' '), reply.trim())
+assert.deepEqual(splitReadAloudChunks('See [docs](https://x.y).\n```js\nrun()\n```\n---'), ['See docs.'])
+assert.equal(splitReadAloudChunks('字'.repeat(1000)).join('').replace(/\s/g, '').length, 1000)
+assert.equal(splitReadAloudChunks('1.5 kg. Done').length, 1)
 
 // Files
 assert.ok(isChatUserDataFile('data.csv', 'application/vnd.ms-excel'))

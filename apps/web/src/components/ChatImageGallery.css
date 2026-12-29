@@ -57,6 +57,25 @@
   transition: transform 160ms ease, opacity 160ms ease;
 }
 
+.chat-gallery-tile img,
+.chat-gallery-pending {
+  box-sizing: border-box;
+  animation: chat-gallery-wait 1.2s ease-in-out infinite alternate;
+}
+
+.chat-gallery-tile img.is-loaded {
+  animation: chat-gallery-in 180ms ease-out backwards;
+}
+
+@keyframes chat-gallery-wait {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
 .chat-gallery-tile a:hover img {
   transform: translateY(-1px);
   opacity: 0.92;
@@ -106,7 +125,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-gallery {
+  .chat-gallery,
+  .chat-gallery-pending,
+  .chat-gallery-tile img,
+  .chat-gallery-tile img.is-loaded {
     animation: none;
   }
   .chat-gallery-tile img {

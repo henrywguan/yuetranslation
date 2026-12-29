@@ -126,7 +126,7 @@ import {
   clampChatWorkspacePanelWidth,
   readChatFlag,
   readChatPluginIds,
-  readChatReadAloudVoice,
+  readChatAutoSpeakVoice,
   readChatWorkspacePanelWidth,
   writeChatFlag,
   writeChatPluginIds,
@@ -489,7 +489,7 @@ function MessageActions({
     try {
       await speakDeepseekChatText(text, {
         signal: controller.signal,
-        voiceId: readChatReadAloudVoice(),
+        voiceId: readChatAutoSpeakVoice(),
       })
     } catch {
       /* ignore abort / network */
@@ -1146,7 +1146,7 @@ export function ChatPage() {
     streamTtsRef.current?.stop()
     streamTtsRef.current = null
     const liveTts =
-      canAutoSpeak && autoSpeak ? new StreamingDeepseekChatTts({ voiceId: readChatReadAloudVoice() }) : null
+      canAutoSpeak && autoSpeak ? new StreamingDeepseekChatTts({ voiceId: readChatAutoSpeakVoice() }) : null
     streamTtsRef.current = liveTts
 
     // Coalesce stream paints — never persist per token (idle disk write at end).

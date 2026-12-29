@@ -153,7 +153,7 @@ import {
   readChatComposerMode,
   readChatFlag,
   readChatPluginIds,
-  readChatReadAloudVoice,
+  readChatAutoSpeakVoice,
   writeChatComposerMode,
   writeChatFlag,
   writeChatPluginIds,
@@ -1327,7 +1327,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       }
       const liveTts =
         canAutoSpeak && autoSpeak && activeIdRef.current === runThreadId
-          ? new StreamingDeepseekChatTts({ voiceId: readChatReadAloudVoice() })
+          ? new StreamingDeepseekChatTts({ voiceId: readChatAutoSpeakVoice() })
           : null
       if (liveTts) streamTtsRef.current = liveTts
 

@@ -55,7 +55,7 @@ function fakeClient(replies: (Reply | Error)[]) {
 }
 
 const SHORT = 'where is the nearest bakery'
-const MEDIUM = 'We walk along the harbour every evening after dinner. '.repeat(6).trim()
+const MEDIUM = 'We walk along the harbour every evening after dinner. '.repeat(12).trim()
 const LONG = 'We walk along the harbour every evening after dinner. '.repeat(37).trim()
 const ALT_SYSTEM = [
   'You are an interpreter. ' + 'Boilerplate instructions. '.repeat(100),
@@ -90,6 +90,8 @@ assert.ok(scaledTranslateMaxTokens(400, MEDIUM) > 400)
 assert.ok(scaledTranslateMaxTokens(400, LONG) > scaledTranslateMaxTokens(400, MEDIUM))
 assert.equal(scaledTranslateMaxTokens(400, '字'.repeat(2000)), MAX_TRANSLATE_TOKENS)
 assert.equal(alternativeCap(sourceUnits(SHORT)), null)
+assert.equal(alternativeCap(500), null)
+assert.ok(scaledTranslateMaxTokens(400, 'a'.repeat(480)) >= 2000, 'full alternatives get room')
 assert.equal(alternativeCap(sourceUnits(MEDIUM)), 1)
 assert.equal(alternativeCap(sourceUnits(LONG)), 0)
 assert.equal(scaledBreakdownMaxTokens(600, '你好嗎'), 600)
@@ -210,7 +212,7 @@ assert.ok(langs.length > 80)
 const CJK = new Set(['yue', 'cmn', 'wuu', 'sichuan', 'hak', 'teo', 'nan'])
 for (const lang of langs) {
   const cjk = CJK.has(lang)
-  const mediumIn = cjk ? '我哋今晚一齊去海邊散步。'.repeat(8) : MEDIUM
+  const mediumIn = cjk ? '我哋今晚一齊去海邊散步。'.repeat(18) : MEDIUM
   for (const [from, to, text] of [['en', lang, MEDIUM], [lang, 'en', mediumIn]] as const) {
     seen = []
     await translate({ from, to, text, includeAlternatives: true })

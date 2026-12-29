@@ -9,7 +9,7 @@ import { env, isDeepSeekApiHost } from './env.js'
 
 export const IMAGE_SEARCH_TOOL_NAME = 'search_images'
 export const IMAGE_SEARCHES_PER_TURN = 2
-/** Billing is per search regardless of count, so ask for spares. 12 matches the client cap. */
+/** Billing is per search regardless of count, so ask for spares in case some links stay down. 12 matches the client cap. */
 export const IMAGE_SEARCH_RESULT_COUNT = 12
 const IMAGE_SEARCH_REQUEST_COUNT = 20
 /** DeepSeek image links expire after 7 days. */

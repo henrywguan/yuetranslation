@@ -884,11 +884,14 @@ async function playAzureBlob(
   })
 }
 
+/** Clips from another engine (chosen chat voice), played in order on the shared player. */
+export type TtsClipLoaders = Array<() => Promise<Blob>>
+
 export async function speakText(
   text: string,
   lang: Lang,
   voice?: string | null,
-  opts?: { loud?: boolean; performance?: PartnerPerformance | null },
+  opts?: { loud?: boolean; performance?: PartnerPerformance | null; clips?: TtsClipLoaders },
 ) {
   const trimmed = text.trim()
   if (!trimmed) return
@@ -900,6 +903,32 @@ export async function speakText(
   playing = true
   let fetchError: Error | null = null
   try {
+    const clips = opts?.clips || []
+    if (clips.length) {
+      const load = (i: number) =>
+        clips[i] ? clips[i]!().catch(() => null) : Promise.resolve<Blob | null>(null)
+      let next = load(0)
+      let fallback = false
+      for (let i = 0; i < clips.length; i += 1) {
+        const clip = await next
+        if (g !== gen) return
+        if (clip && clip.size > 0) {
+          next = load(i + 1)
+          playing = true
+          const result = await playAzureBlob(clip, g)
+          if (result === 'aborted' || g !== gen) return
+          if (result === 'played') continue
+        }
+        // Nothing played yet: use the standard voice below.
+        if (i === 0) {
+          playing = true
+          fallback = true
+          break
+        }
+        throw new Error('Voice playback stopped early.')
+      }
+      if (!fallback) return
+    }
     let blob: Blob | null = null
     try {
       blob = await loadTtsAudio(trimmed, lang, voice, { loud, performance })

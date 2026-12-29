@@ -11,10 +11,15 @@ type Completion = OpenAI.Chat.Completions.ChatCompletion
 /** Source length in English-equivalent characters. At or below this the call site's limit stays. */
 export const SHORT_SOURCE_UNITS = 120
 /**
+ * Up to this length (about a short paragraph) the prompt's usual 2–3 alternatives stay.
+ * Output budget still grows from SHORT_SOURCE_UNITS, so they are not cut off.
+ */
+export const FULL_ALTERNATIVES_UNITS = 500
+/**
  * Up to this length one alternative is requested; beyond it none.
  * Keep `MAX_ALTERNATIVES_SOURCE_CHARS` in apps/web/src/lib/storeTranslate.ts in sync.
  */
-export const MEDIUM_SOURCE_UNITS = 500
+export const MEDIUM_SOURCE_UNITS = 800
 export const MAX_TRANSLATE_TOKENS = 6000
 export const MAX_TRANSLATE_RETRY_TOKENS = 8000
 export const MAX_BREAKDOWN_TOKENS = 4000
@@ -44,7 +49,7 @@ export function sourceUnits(text: string): number {
 
 /** Alternative cap for this input; `null` = leave the prompt's own 2–3. */
 export function alternativeCap(units: number): 0 | 1 | null {
-  if (units <= SHORT_SOURCE_UNITS) return null
+  if (units <= FULL_ALTERNATIVES_UNITS) return null
   return units <= MEDIUM_SOURCE_UNITS ? 1 : 0
 }
 

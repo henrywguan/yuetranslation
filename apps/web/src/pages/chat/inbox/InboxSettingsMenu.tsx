@@ -304,7 +304,7 @@ export function InboxSettingsMenu() {
                 className="inbox-settings-celebrate"
                 role="group"
                 aria-label="Read-aloud voice"
-                title="Voice for auto read-aloud replies. Companion voices stay the same."
+                title="Voice for reading chat replies. Companion voices stay the same."
               >
                 <span className="inbox-settings-companion-label">Read-aloud voice</span>
                 <div className="inbox-settings-companion-row">
@@ -317,7 +317,7 @@ export function InboxSettingsMenu() {
                         type="button"
                         role="menuitemradio"
                         aria-checked={active}
-                        aria-label={`${name} — ${hint} read-aloud voice`}
+                        aria-label={`${name} — ${hint}`}
                         className={`inbox-settings-companion-item inbox-settings-celebrate-item${active ? ' is-active' : ''}`}
                         onClick={() => {
                           writeChatReadAloudVoice(id)
@@ -326,12 +326,16 @@ export function InboxSettingsMenu() {
                       >
                         <span className="inbox-settings-celebrate-copy">
                           <span className="inbox-settings-celebrate-name">{name}</span>
-                          <span className="inbox-settings-celebrate-hint">{hint} voice</span>
+                          <span className="inbox-settings-celebrate-hint">{hint}</span>
                         </span>
                       </button>
                     )
                   })}
                 </div>
+                <span className="inbox-settings-voice-note">
+                  Stella and Tide read replies when you tap the speaker or use auto-speak. Unsupported
+                  languages keep the Standard voice on the speaker button. Companion voices stay the same.
+                </span>
               </div>
               <div className="inbox-settings-divider" role="separator" />
               <div className="inbox-settings-companion" role="group" aria-label="Companion">

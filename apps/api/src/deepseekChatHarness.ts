@@ -462,6 +462,7 @@ function seedWireMessages(
     ...prompt,
     now,
     clockOnLatestTurn: Boolean(clock),
+    continueReply,
     mode: 'tools',
     searchEnabled,
     harnessEnabled: prompt.harnessEnabled === true,
@@ -596,7 +597,7 @@ export async function* streamDeepseekChatHarness(
   const thinkingAuto = opts.thinkingAuto === true
   const chatModelId = String(opts.chatModelId || opts.prompt.chatModelId || deepseekChatModel()).trim() || deepseekChatModel()
   const chatbotExtras = deepseekChatModelSupportsChatbotExtras(chatModelId)
-  const searchEnabled = opts.searchEnabled === true && chatbotExtras
+  const searchEnabled = opts.searchEnabled === true && chatbotExtras && !continueReply
   const harnessEnabled = opts.harnessEnabled === true
   const chatMode =
     opts.chatMode === 'ask' || opts.chatMode === 'plan'
@@ -611,17 +612,20 @@ export async function* streamDeepseekChatHarness(
     userText: lastUserMessageText(messages),
   }
   const sandboxSessionId = opts.sandboxSessionId || opts.prompt.sandboxSessionId
-  const sandboxAttached = Boolean(sandboxSessionId && opts.userId)
+  // DeepSeek rejects prefix completion combined with function calling.
+  const sandboxAttached = !continueReply && Boolean(sandboxSessionId && opts.userId)
   const projectId = String(opts.projectId || '').trim()
-  const projectAttached = opts.prompt.inboxRole === 'overseer' && Boolean(projectId)
+  const projectAttached = !continueReply && opts.prompt.inboxRole === 'overseer' && Boolean(projectId)
   const useNativeWeb = searchEnabled && deepseekChatSupportsNativeWebTools()
   // Ask/Plan strip plugins anyway — skip MCP tools/list so a hung plugin catalog
   // cannot freeze a read-only turn before the first token.
   const pluginTools =
-    chatMode === 'ask' || chatMode === 'plan'
+    continueReply || chatMode === 'ask' || chatMode === 'plan'
       ? []
       : await buildPluginTools(opts.plugins, opts.signal, opts.pluginCreds)
-  const tools = buildDeepseekChatToolList(
+  const tools = continueReply
+    ? []
+    : buildDeepseekChatToolList(
     searchEnabled,
     pluginTools,
     harnessEnabled,
@@ -648,7 +652,7 @@ export async function* streamDeepseekChatHarness(
     Boolean(opts.fileIds?.length) ||
     messages.some((m) => Array.isArray(m.fileIds) && m.fileIds.length > 0)
   const deepseekHost = deepseekChatUsesThinking()
-  const workspaceStore: ChatWorkspaceStore | undefined = harnessEnabled
+  const workspaceStore: ChatWorkspaceStore | undefined = harnessEnabled && !continueReply
     ? createWorkspaceStore(opts.workspaceFiles)
     : undefined
   const pendingWorkspaceWrites: ChatWorkspaceFileWire[] = []
@@ -680,7 +684,7 @@ export async function* streamDeepseekChatHarness(
 
   // One browser VM for this turn when Agent mode and the plugin toggle are both on.
   const agentBrowser =
-    chatMode === 'agent' && agentBrowserPluginRequested(opts.plugins)
+    !continueReply && chatMode === 'agent' && agentBrowserPluginRequested(opts.plugins)
       ? createAgentBrowserTurn()
       : undefined
   try {
@@ -1139,6 +1143,7 @@ export async function* streamDeepseekChatHarness(
       (userAskedBuildOrView || priorAssistantWasNoSummaryStub) &&
       chatMode === 'agent' &&
       harnessEnabled &&
+      !continueReply &&
       writtenWorkspacePaths.length === 0 &&
       imagesEmitted === 0 &&
       round < DEEPSEEK_CHAT_MAX_TOOL_ROUNDS - 1
@@ -1160,7 +1165,8 @@ export async function* streamDeepseekChatHarness(
 
     // Tools (workspace_write / images / project_*) succeeded but the model returned
     // no final prose — synthesize a durable bubble instead of an empty turn.
-    if (!sanitizeDeepseekChatVisibleText(assistantContent).trim()) {
+    // Continue keeps the existing reply; the route reports an empty continuation.
+    if (!continueReply && !sanitizeDeepseekChatVisibleText(assistantContent).trim()) {
       const recovered = yield* yieldEmptyFinalRecovery()
       if (recovered) {
         // Sources still useful below; skip citation rewrite on synthetic text.

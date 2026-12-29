@@ -97,6 +97,21 @@ export async function speakDeepseekChatText(
   await playDeepseekChatTtsBlob(blob, { signal: opts?.signal })
 }
 
+const clipCache = new Map<string, Blob>()
+const CLIP_CACHE_MAX = 12
+
+/** Lazy clips for `speakText`; recent ones are kept so replaying is instant and free. */
+export function deepseekChatClips(chunks: string[], voiceId: ChatTtsVoiceId): Array<() => Promise<Blob>> {
+  return chunks.map((text) => async () => {
+    const key = `${voiceId}|${text}`
+    const blob = clipCache.get(key) || (await fetchDeepseekChatTts(text, { voiceId }))
+    clipCache.delete(key)
+    clipCache.set(key, blob)
+    if (clipCache.size > CLIP_CACHE_MAX) clipCache.delete(clipCache.keys().next().value!)
+    return blob
+  })
+}
+
 /** Upload recorded audio for DeepSeek ASR. */
 export async function transcribeDeepseekChatAudio(
   blob: Blob,

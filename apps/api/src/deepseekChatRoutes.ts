@@ -62,6 +62,8 @@ function writeSse(res: Response, payload: string) {
   flushable.flush?.()
 }
 
+const NOTHING_TO_CONTINUE = 'Nothing more to add to this reply. Send a new message to keep going.'
+
 async function* chatStreamEvents(
   messages: Parameters<typeof streamDeepseekChatHarness>[0],
   thinkingEnabled: boolean,
@@ -463,7 +465,9 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
         }
         if (event.kind === 'content_replace') {
           full = event.text
-          writeSse(res, `data: ${JSON.stringify({ contentReplace: event.text })}\n\n`)
+          // Clients replace the whole bubble, so keep the text being continued.
+          const replaced = continueReply ? last!.content + event.text : event.text
+          writeSse(res, `data: ${JSON.stringify({ contentReplace: replaced })}\n\n`)
           continue
         }
         if (event.kind === 'delta') {
@@ -473,6 +477,13 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
       }
 
       if (upstream.signal.aborted || res.writableEnded) {
+        return
+      }
+
+      if (continueReply && !full.trim()) {
+        writeSse(res, `data: ${JSON.stringify({ error: NOTHING_TO_CONTINUE })}\n\n`)
+        writeSse(res, 'data: [DONE]\n\n')
+        res.end()
         return
       }
 

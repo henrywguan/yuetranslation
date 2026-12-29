@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ChatSearchStep } from '../lib/chatHistory'
 import {
+  GALLERY_LOAD_ATTEMPTS,
   buildImageGalleries,
+  galleryRetryDelayMs,
   type ChatImageGallery,
   type ChatImageGalleryItem,
 } from '../lib/chatToolCards'
 import './ChatImageGallery.css'
 
-/** DeepSeek's thumbnail host fails intermittently, so hide misses while others load. */
 const SHOWN = 8
 const FALLBACKS_SHOWN = 4
 
@@ -22,14 +23,15 @@ function GalleryTile({
 }) {
   const [attempt, setAttempt] = useState(0)
   const [waiting, setWaiting] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   useEffect(() => {
     if (!waiting) return
     const t = window.setTimeout(() => {
       setWaiting(false)
-      setAttempt(1)
-    }, 700)
+      setAttempt((n) => n + 1)
+    }, galleryRetryDelayMs(attempt))
     return () => window.clearTimeout(t)
-  }, [waiting])
+  }, [waiting, attempt])
   const label = item.title || 'Picture'
   return (
     <li className={`chat-gallery-tile${linkOnly ? ' is-link-only' : ''}`}>
@@ -51,12 +53,14 @@ function GalleryTile({
           <img
             key={attempt}
             src={item.imageUrl}
-            alt={label}
+            alt={loaded ? label : ''}
+            className={loaded ? 'is-loaded' : undefined}
             loading="lazy"
             decoding="async"
             draggable={false}
             referrerPolicy="no-referrer"
-            onError={() => (attempt === 0 ? setWaiting(true) : onFail())}
+            onLoad={() => setLoaded(true)}
+            onError={() => (attempt + 1 < GALLERY_LOAD_ATTEMPTS ? setWaiting(true) : onFail())}
           />
         )}
         <span className="chat-gallery-credit">{item.siteName}</span>

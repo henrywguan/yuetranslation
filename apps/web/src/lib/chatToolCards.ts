@@ -84,6 +84,16 @@ function hostOf(url: string): string {
   }
 }
 
+/**
+ * DeepSeek's image load balancer answers many requests with a random 502, even for a
+ * link that just worked. Links are free to fetch, so retry the same one several times.
+ */
+export const GALLERY_LOAD_ATTEMPTS = 14
+
+export function galleryRetryDelayMs(attempt: number, jitter = Math.random()): number {
+  return Math.round(Math.min(400, 60 + 40 * attempt) * (0.75 + jitter / 2))
+}
+
 /** Credited thumbnails for text image search. Results without a source page are dropped. */
 export function buildImageGalleries(
   steps: ChatSearchStep[] | undefined,

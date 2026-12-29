@@ -35,6 +35,14 @@ const TtsBodySchema = z.object({
   filterMarkdown: z.boolean().optional().default(true),
 })
 
+/** Streamed WAV arrives with unknown (0xFFFFFFFF) sizes; write the real ones. */
+export function fixWavHeaderSizes(buf: Buffer): Buffer {
+  if (buf.length <= 44 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 36, 40) !== 'data') return buf
+  buf.writeUInt32LE(buf.length - 8, 4)
+  buf.writeUInt32LE(buf.length - 44, 40)
+  return buf
+}
+
 /** POST /api/chat/tts — proxy DeepSeek TTS (supports yue / zh / en / …). */
 export async function postDeepseekChatTts(req: AuthedRequest, res: Response) {
   if (!(await gateChatVoice(req, res, 'deepseekChatTts'))) return
@@ -71,6 +79,7 @@ export async function postDeepseekChatTts(req: AuthedRequest, res: Response) {
       return
     }
     const buf = Buffer.from(await upstream.arrayBuffer())
+    if (parsed.data.format === 'wav') fixWavHeaderSizes(buf)
     res.status(200)
     res.setHeader(
       'Content-Type',

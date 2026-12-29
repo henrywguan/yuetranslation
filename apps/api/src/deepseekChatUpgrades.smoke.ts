@@ -23,6 +23,7 @@ import {
 import { formatOcrPages, stripOcrLayoutMarkers } from './deepseekChatOcr.js'
 import { buildDeepseekChatSystem } from './deepseekChatPrompt.js'
 import { executeDeepseekChatTool } from './deepseekChatTools.js'
+import { fixWavHeaderSizes } from './deepseekChatVoice.js'
 
 // Offline: every upstream call below is mocked.
 Object.assign(env, {
@@ -31,6 +32,11 @@ Object.assign(env, {
   openaiModel: 'deepseek-flash',
   chatModel: 'deepseek-flash',
 })
+
+const wav = Buffer.alloc(144, 0xff)
+wav.write('RIFF', 0, 'ascii')
+wav.write('data', 36, 'ascii')
+assert.equal(fixWavHeaderSizes(wav).readUInt32LE(40), 100)
 
 const now = new Date('2026-12-28T20:30:00Z') // Monday
 const remind = (o: { primaryLang?: string; locale?: string }) =>
@@ -124,6 +130,31 @@ const run = async (messages: DeepseekChatMessage[], o: Partial<DeepseekChatHarne
   return { events, body: requests[0]!, all: [...requests] }
 }
 const hasTool = (b: Body, name: string) => b.tools.some((t) => t.type === name || t.function?.name === name)
+
+// Continue: prefix completion cannot carry tools.
+for (const chatMode of ['agent', 'ask'] as const) {
+  const c = await run(history(2), {
+    continueReply: true,
+    chatMode,
+    harnessEnabled: true,
+    searchEnabled: true,
+    sandboxSessionId: 'sb',
+    projectId: 'p',
+    userId: 'u',
+    prompt: { now, inboxRole: 'overseer' },
+  })
+  assert.equal(c.body.tools, undefined)
+  assert.doesNotMatch(c.body.messages[0]!.content, /get_chat_model|get_weather|workspace_/)
+  assert.equal((c.body.messages.at(-1) as { prefix?: boolean }).prefix, true)
+  assert.deepEqual(c.events, [{ kind: 'delta', text: 'Done.' }])
+}
+replies = [[{ choices: [{ delta: {}, finish_reason: 'stop' }] }]]
+const doneContinue = await run(
+  [{ role: 'user', content: 'Build a website so I can view it' }, { role: 'assistant', content: 'All set.' }],
+  { continueReply: true, harnessEnabled: true },
+)
+assert.equal(doneContinue.all.length, 1)
+assert.deepEqual(doneContinue.events, [])
 
 const first = await run(history(1), { imageSearchEnabled: true })
 assert.deepEqual(first.body.title, { enabled: true })

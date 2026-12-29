@@ -9,7 +9,7 @@ import {
   useMessagePartReasoning,
   useMessagePartText,
 } from '@assistant-ui/react'
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { ChatHistoryScrubber } from './ChatHistoryScrubber'
 import { ChatMoodPicker } from './ChatMoodPicker'
 import { ChatSelectionMenu } from './ChatSelectionMenu'
@@ -22,7 +22,10 @@ import { ChatImageGalleries } from '../../../components/ChatImageGallery'
 import { ChatPluginKeysModal } from '../../../components/ChatPluginKeysModal'
 import { ChatSkillMenu, ChatSourcesList } from '../../../components/ChatShellExtras'
 import { DeepSeekMark } from '../../../components/DeepSeekMark'
+import { useYueStore } from '../../../lib/store'
 import { SpeakButton } from '../../../components/SpeakButton'
+import { deepseekChatClips } from '../../../lib/chatDeepseekVoice'
+import { deepseekVoiceSupports, splitReadAloudChunks } from '../../../lib/chatReadAloud'
 import {
   filterChatSkills,
   resolveChatSlashPick,
@@ -81,7 +84,9 @@ import {
   CHAT_COMPOSER_MODES,
   CHAT_EMPTY_SUGGESTIONS,
   cycleChatComposerMode,
+  readChatReadAloudVoice,
   readChatToolsExpanded,
+  subscribeChatReadAloudVoice,
   writeChatToolsExpanded,
   type ChatComposerMode,
 } from '../../../lib/chatUiPrefs'
@@ -268,13 +273,28 @@ function SourcePartSilent() {
 }
 
 function AssistantSpeakSlot() {
+  const voice = useSyncExternalStore(subscribeChatReadAloudVoice, readChatReadAloudVoice)
   return (
     <MessagePrimitive.Parts>
       {({ part }) => {
         if (part.type !== 'text') return null
         const text = part.text || ''
         if (!text.trim()) return null
-        return <SpeakButton text={text} lang={chatSpeakLang(text)} className="aui-speak" />
+        const lang = chatSpeakLang(text)
+        if (voice !== 'standard' && deepseekVoiceSupports(text, lang)) {
+          return (
+            <SpeakButton
+              text={text}
+              lang={lang}
+              className="aui-speak"
+              warm={false}
+              playText={(t, l) =>
+                useYueStore.getState().speakManual(t, l, deepseekChatClips(splitReadAloudChunks(t), voice))
+              }
+            />
+          )
+        }
+        return <SpeakButton text={text} lang={lang} className="aui-speak" />
       }}
     </MessagePrimitive.Parts>
   )

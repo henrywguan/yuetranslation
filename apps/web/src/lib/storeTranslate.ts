@@ -251,7 +251,7 @@ function sanitizeTranslation(to: Lang, text: string, source?: string): string | 
  * Above this length the API requests no alternatives (`MEDIUM_SOURCE_UNITS` in
  * apps/api/src/translateBudget.ts), so a second call would only repeat the translation.
  */
-const MAX_ALTERNATIVES_SOURCE_CHARS = 500
+const MAX_ALTERNATIVES_SOURCE_CHARS = 800
 
 /**
  * After a lean typed EN→ZH primary lands, fetch alternatives/definitions in the

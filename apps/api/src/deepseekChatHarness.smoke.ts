@@ -322,7 +322,7 @@ assert.match(harnessSrc, /looksLikeDeferredToolUse/, 'Harness detects I\'ll-chec
 assert.match(harnessSrc, /DEFERRED_TOOL_NUDGE_READONLY/, 'Ask/Plan get read-only deferred-tool nudge')
 assert.match(
   harnessSrc,
-  /pluginTools\s*=\s*\n?\s*chatMode === 'ask' \|\| chatMode === 'plan'\s*\n?\s*\?\s*\[\]\s*\n?\s*:\s*await buildPluginTools/,
+  /pluginTools\s*=\s*\n?\s*continueReply \|\| chatMode === 'ask' \|\| chatMode === 'plan'\s*\n?\s*\?\s*\[\]\s*\n?\s*:\s*await buildPluginTools/,
   'Ask/Plan skip MCP plugin tool build before first token',
 )
 assert.match(
