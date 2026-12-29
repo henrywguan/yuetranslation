@@ -11,6 +11,7 @@ import type { AuthedRequest } from './auth.js'
 import { generateDeepseekChatAgentReply, streamDeepseekChatAgent } from './deepseekChatAgent.js'
 import {
   deepseekChatModel,
+  deepseekChatModelSupportsChatbotExtras,
   resolveDeepseekChatTurnModel,
   DeepseekChatBodySchema,
   deepseekChatPayloadMessage,
@@ -80,6 +81,7 @@ async function* chatStreamEvents(
   chatMode: 'agent' | 'ask' | 'plan' = 'agent',
   thinkingAuto = false,
   chatModelId = deepseekChatModel(),
+  turn: { imageSearchEnabled?: boolean; generateTitle?: boolean; historyOffset?: number } = {},
 ): AsyncGenerator<
 
   | { kind: 'thinking' }
@@ -108,6 +110,7 @@ async function* chatStreamEvents(
       chatMode,
       prompt: { ...prompt, searchEnabled, harnessEnabled, sandboxSessionId, chatMode, chatModelId },
       chatModelId,
+      ...turn,
       signal,
       fileIds,
       plugins,
@@ -135,7 +138,7 @@ async function* chatStreamEvents(
     console.warn('[deepseek-chat] harness failed before first event, falling back:', message)
   }
 
-  if (searchEnabled && deepseekChatSupportsSearch()) {
+  if (searchEnabled && deepseekChatModelSupportsChatbotExtras(chatModelId) && deepseekChatSupportsSearch()) {
     try {
       yield* streamDeepseekChatWithSearch(
         messages,
@@ -148,7 +151,7 @@ async function* chatStreamEvents(
           chatMode,
           chatModelId,
         },
-        { thinkingAuto, chatMode, modelId: chatModelId },
+        { thinkingAuto, chatMode, modelId: chatModelId, generateTitle: turn.generateTitle },
       )
       return
     } catch (err) {
@@ -196,6 +199,14 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
 
   const continueReply = parsed.data.continue === true
   const last = parsed.data.messages[parsed.data.messages.length - 1]
+  const chatMode =
+    parsed.data.chatMode === 'ask' || parsed.data.chatMode === 'plan'
+      ? parsed.data.chatMode
+      : 'agent'
+  const chatModelId = resolveDeepseekChatTurnModel({
+    chatMode,
+    chatModel: parsed.data.chatModel,
+  })
   if (continueReply) {
     if (!last || last.role !== 'assistant' || !last.content.trim()) {
       res.status(400).json({ message: 'Continue requires a non-empty assistant reply.' })
@@ -214,9 +225,9 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
   // Prefix continue must not declare native web tools (wrong wire shape on /beta).
   const {
     thinkingEnabled,
-    searchEnabled,
+    searchEnabled: resolvedSearch,
     thinkingAuto,
-    searchAuto,
+    searchAuto: resolvedSearchAuto,
   } = resolveChatCapabilities({
     thinking: parsed.data.thinking,
     search: parsed.data.search,
@@ -225,15 +236,21 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
     supportsSearch: deepseekChatSupportsSearch(),
   })
 
+  // Search is unavailable on Pro, even when an older client still asks for it.
+  const modelCanSearch = deepseekChatModelSupportsChatbotExtras(chatModelId)
+  const searchEnabled = modelCanSearch && resolvedSearch
+  const searchAuto = modelCanSearch && resolvedSearchAuto
+  const historyOffset = parsed.data.historyOffset || 0
+  const generateTitle = !historyOffset && parsed.data.generateTitle !== false
+  const turn = {
+    // Auto or Search on; a manual Search off stays off.
+    imageSearchEnabled:
+      modelCanSearch && !continueReply && (searchEnabled || parsed.data.search === 'auto'),
+    generateTitle,
+    historyOffset,
+  }
+
   const harnessEnabled = parsed.data.harness === true
-  const chatMode =
-    parsed.data.chatMode === 'ask' || parsed.data.chatMode === 'plan'
-      ? parsed.data.chatMode
-      : 'agent'
-  const chatModelId = resolveDeepseekChatTurnModel({
-    chatMode,
-    chatModel: parsed.data.chatModel,
-  })
   const workspaceFiles = harnessEnabled
     ? (parsed.data.workspace?.files || []).map((f) => ({
         id: f.id || `ws_${f.path}`,
@@ -291,6 +308,8 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
             sandboxSessionId,
             projectId,
             projectAgents,
+            generateTitle,
+            historyOffset,
           },
         )
         recordChatCallerTurn(caller)
@@ -374,6 +393,7 @@ export async function postDeepseekChat(req: AuthedRequest, res: Response) {
         chatMode,
         thinkingAuto,
         chatModelId,
+        turn,
       )) {
         if (upstream.signal.aborted || res.writableEnded) break
         if (event.kind === 'thinking') {

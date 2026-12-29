@@ -323,3 +323,28 @@ export function readChatWorkspaceScheduleOpen(fallback = false): boolean {
 export function writeChatWorkspaceScheduleOpen(on: boolean) {
   writeChatFlag(CHAT_WORKSPACE_SCHEDULE_OPEN_KEY, on)
 }
+
+/** DeepSeek voice used to read chat replies aloud. Companion reactions keep their own audio. */
+export type ChatReadAloudVoice = 'stella' | 'tide'
+export const CHAT_READ_ALOUD_VOICE_KEY = 'yue-deepseek-chat-voice-v1'
+export const CHAT_READ_ALOUD_VOICES: readonly ChatReadAloudVoice[] = ['stella', 'tide'] as const
+export const CHAT_READ_ALOUD_VOICE_LABEL: Record<ChatReadAloudVoice, { name: string; hint: string }> = {
+  stella: { name: 'Stella', hint: 'Female' },
+  tide: { name: 'Tide', hint: 'Male' },
+}
+
+export function readChatReadAloudVoice(): ChatReadAloudVoice {
+  try {
+    return localStorage.getItem(CHAT_READ_ALOUD_VOICE_KEY) === 'tide' ? 'tide' : 'stella'
+  } catch {
+    return 'stella'
+  }
+}
+
+export function writeChatReadAloudVoice(voice: ChatReadAloudVoice) {
+  try {
+    localStorage.setItem(CHAT_READ_ALOUD_VOICE_KEY, voice === 'tide' ? 'tide' : 'stella')
+  } catch {
+    /* ignore */
+  }
+}

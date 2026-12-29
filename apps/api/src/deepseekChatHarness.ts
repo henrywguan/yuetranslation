@@ -14,9 +14,11 @@ import {
   deepseekChatMaxTokens,
   deepseekChatModel,
   deepseekChatModelIsTextOnly,
+  deepseekChatModelSupportsChatbotExtras,
   deepseekChatSupportsNativeWebTools,
   deepseekChatUsesThinking,
   recentDeepseekChatMessages,
+  shouldGenerateChatTitle,
   type DeepseekChatLlmExtrasOpts,
   type DeepseekChatMessage,
 } from './deepseekChat.js'
@@ -25,7 +27,17 @@ import {
   parseUrlCitationAnnotations,
   sourcesFromInlineCitations,
 } from './deepseekChatCitations.js'
-import { buildDeepseekChatSystem, type DeepseekChatPromptContext } from './deepseekChatPrompt.js'
+import {
+  createImageSearchTurn,
+  imageSearchConfigured,
+  type ImageSearchStep,
+} from './deepseekChatImageSearch.js'
+import {
+  buildDeepseekChatSystem,
+  formatLatestTurnClock,
+  type DeepseekChatPromptContext,
+} from './deepseekChatPrompt.js'
+import { reminderLanguage, reminderWeekday } from './deepseekChatReminder.js'
 import {
   enrichOrderedSources,
   mergeDeepseekChatSource,
@@ -42,6 +54,7 @@ import {
   type ProjectAgentWire,
 } from './deepseekChatProject.js'
 import {
+  DEEPSEEK_CHAT_IMAGE_SEARCH_TOOL,
   DEEPSEEK_CHAT_PROJECT_TOOLS,
   DEEPSEEK_CHAT_SANDBOX_TOOLS,
   DEEPSEEK_CHAT_TOOLS,
@@ -144,7 +157,7 @@ export function looksLikeDeferredToolUse(text: string): boolean {
     /\b(i(?:['’]ll| will)|let me|i am going to|i'm going to)\b[\s\S]{0,100}\b(pull\s+up|grab)\b[\s\S]{0,120}\b(widgets?|guides?|mockups?|splash|deviantart|medium)\b/i.test(
       t,
     ) ||
-    /\b(get_weather|fetch_url|get_date|get_now|calc|convert_units|jyut_plan_limits|jyut_phrase_lookup|jyut_learn_hint|generate_image|workspace_|sandbox_|project_)\w*\b/i.test(
+    /\b(get_weather|fetch_url|get_date|get_now|calc|convert_units|jyut_plan_limits|jyut_phrase_lookup|jyut_learn_hint|generate_image|search_images|workspace_|sandbox_|project_)\w*\b/i.test(
       t,
     )
   )
@@ -215,8 +228,10 @@ export type DeepseekChatSearchStep = {
   snippet?: string
   siteIcon?: string
   publishedAt?: string
-  /** Image-search result cards (`image_search` / `deep_image_search`). */
+  /** Image-search result cards (`image_search` / `deep_image_search` / `text_image_search`). */
   images?: DeepseekChatSearchImage[]
+  /** Epoch ms when temporary thumbnails expire (`text_image_search`). */
+  expiresAt?: number
 }
 
 export type DeepseekChatHarnessEvent =
@@ -280,6 +295,12 @@ export type DeepseekChatHarnessOptions = {
   projectAgents?: ProjectAgentWire[]
   /** Resolved model id for this turn (Flash default, or Pro opt-in). */
   chatModelId?: string
+  /** Offer the paid text-to-image search tool. Needs a stream consumer to show results. */
+  imageSearchEnabled?: boolean
+  /** `false` suppresses the conversation title request. */
+  generateTitle?: boolean
+  /** Messages dropped by the client before the first one sent. */
+  historyOffset?: number
 }
 
 type ToolCall = {
@@ -328,119 +349,10 @@ export function buildDeepseekChatToolList(
   return filterToolsForChatMode(tools, chatMode)
 }
 
-const LANG_NAMES: Record<string, string> = {
-  en: 'English',
-  zh: 'Chinese',
-  cmn: 'Mandarin Chinese',
-  yue: 'Cantonese',
-  ja: 'Japanese',
-  ko: 'Korean',
-  es: 'Spanish',
-  fr: 'French',
-  de: 'German',
-  vi: 'Vietnamese',
-  th: 'Thai',
-  id: 'Indonesian',
-  ms: 'Malay',
-  tl: 'Tagalog',
-  wuu: 'Shanghainese',
-  sichuan: 'Sichuanese',
-  eses: 'Spanish (Spain)',
-  pt: 'Portuguese',
-  hi: 'Hindi',
-  ar: 'Arabic',
-  arsa: 'Arabic (Saudi)',
-  ta: 'Tamil',
-  ptpt: 'Portuguese (Portugal)',
-  tr: 'Turkish',
-  bn: 'Bengali',
-  te: 'Telugu',
-  gu: 'Gujarati',
-  kn: 'Kannada',
-  pl: 'Polish',
-  ro: 'Romanian',
-  cs: 'Czech',
-  el: 'Greek',
-  hu: 'Hungarian',
-  sv: 'Swedish',
-  ru: 'Russian',
-  uk: 'Ukrainian',
-  he: 'Hebrew',
-  fa: 'Persian',
-  ur: 'Urdu',
-  ml: 'Malayalam',
-  mr: 'Marathi',
-  pa: 'Punjabi',
-  or: 'Odia',
-  si: 'Sinhala',
-  ne: 'Nepali',
-  da: 'Danish',
-  nb: 'Norwegian Bokmål',
-  fi: 'Finnish',
-  sk: 'Slovak',
-  hr: 'Croatian',
-  ca: 'Catalan',
-  az: 'Azerbaijani',
-  kk: 'Kazakh',
-  uz: 'Uzbek',
-  bg: 'Bulgarian',
-  sr: 'Serbian',
-  sw: 'Swahili',
-  af: 'Afrikaans',
-  et: 'Estonian',
-  lv: 'Latvian',
-  lt: 'Lithuanian',
-  ga: 'Irish',
-  cy: 'Welsh',
-  eu: 'Basque',
-  gl: 'Galician',
-  mt: 'Maltese',
-  is: 'Icelandic',
-  bs: 'Bosnian',
-  sq: 'Albanian',
-  zu: 'Zulu',
-  so: 'Somali',
-  as: 'Assamese',
-  mk: 'Macedonian',
-  mn: 'Mongolian',
-  hy: 'Armenian',
-  ka: 'Georgian',
-  am: 'Amharic',
-  ps: 'Pashto',
-  lo: 'Lao',
-  km: 'Khmer',
-  my: 'Burmese',
-  jv: 'Javanese',
-  it: 'Italian',
-  nl: 'Dutch',
-}
-
-function languageFromLocale(locale: string): string {
-  const primary = locale.split('-')[0]?.toLowerCase() || 'en'
-  if (LANG_NAMES[primary]) return LANG_NAMES[primary]
-  try {
-    const dn = new Intl.DisplayNames(['en'], { type: 'language' })
-    return dn.of(primary) || 'English'
-  } catch {
-    return 'English'
-  }
-}
-
 /** Prefer Account Hub primary language when the client sent one. */
-function languageFromPrompt(ctx: DeepseekChatPromptContext): string {
-  const raw = String(ctx.primaryLang || '')
-    .trim()
-    .toLowerCase()
-  if (!raw) return languageFromLocale(String(ctx.locale || 'en-US'))
-  if (LANG_NAMES[raw]) return LANG_NAMES[raw]
-  try {
-    const dn = new Intl.DisplayNames(['en'], { type: 'language' })
-    const named = dn.of(raw)
-    if (named) return named
-  } catch {
-    /* fall through */
-  }
-  return raw
+function languageFromPrompt(ctx: DeepseekChatPromptContext): string | null {
+  const raw = String(ctx.primaryLang || '').trim()
+  return reminderLanguage(raw || String(ctx.locale || '').trim() || 'en')
 }
 
 function locationFromTimeZone(timeZone: string): string {
@@ -449,53 +361,50 @@ function locationFromTimeZone(timeZone: string): string {
   return city.replace(/_/g, ' ') || 'Unknown'
 }
 
+function reminderTimeZone(raw?: string): string {
+  const tz = String(raw || '').trim()
+  if (!tz) return 'UTC'
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return tz
+  } catch {
+    return 'UTC'
+  }
+}
+
 /**
  * DeepSeek latest_reminder: `YYYY-MM-DD,Weekday,Location,Web,Language`
  * Must sit immediately before the user message it belongs to.
+ * Null when DeepSeek does not support the language.
  */
 export function formatLatestReminder(ctx: DeepseekChatPromptContext = {}): {
   role: 'latest_reminder'
   content: string
-} {
+} | null {
+  const language = languageFromPrompt(ctx)
+  if (!language) return null
   const now = ctx.now ?? new Date()
-  let timeZone = 'UTC'
-  try {
-    const raw = String(ctx.timeZone || '').trim()
-    if (raw) {
-      Intl.DateTimeFormat('en-US', { timeZone: raw }).format(now)
-      timeZone = raw
-    }
-  } catch {
-    timeZone = 'UTC'
-  }
-  let locale = 'en-US'
-  try {
-    const raw = String(ctx.locale || '').trim() || 'en-US'
-    Intl.DateTimeFormat(raw).format(now)
-    locale = raw
-  } catch {
-    locale = 'en-US'
-  }
-
+  const timeZone = reminderTimeZone(ctx.timeZone)
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-    weekday: 'long',
   }).formatToParts(now)
   const get = (type: string) => parts.find((p) => p.type === type)?.value || ''
-  const y = get('year')
-  const m = get('month')
-  const d = get('day')
-  const weekday = get('weekday')
-  const date = `${y}-${m}-${d}`
-  const location = locationFromTimeZone(timeZone)
-  const language = languageFromPrompt({ ...ctx, locale })
+  const date = `${get('year')}-${get('month')}-${get('day')}`
+  const weekday = reminderWeekday(date, language)
+  if (!weekday) return null
   return {
     role: 'latest_reminder',
-    content: `${date},${weekday},${location},Web,${language}`,
+    content: `${date},${weekday},${locationFromTimeZone(timeZone)},Web,${language}`,
   }
+}
+
+/** Date an earlier turn; ignore missing, future, or implausible client stamps. */
+function earlierTurnDate(createdAt: number | undefined, now: Date): Date | null {
+  if (!createdAt || createdAt < Date.UTC(2024, 0, 1)) return null
+  return createdAt > now.getTime() ? now : new Date(createdAt)
 }
 
 function chatBaseParams(opts: DeepseekChatLlmExtrasOpts, modelId = deepseekChatModel()) {
@@ -537,10 +446,22 @@ function seedWireMessages(
   lastTurnFileIds?: string[],
   continueReply = false,
   skipFiles = false,
+  historyOffset = 0,
 ): WireMsg[] {
-  const recent = recentDeepseekChatMessages(messages, DEEPSEEK_CHAT_HISTORY_LIMIT)
+  const recent = recentDeepseekChatMessages(messages, DEEPSEEK_CHAT_HISTORY_LIMIT, historyOffset)
+  const now = prompt.now ?? new Date()
+  let lastUserIndex = -1
+  recent.forEach((m, i) => {
+    if (m.role === 'user') lastUserIndex = i
+  })
+  const clock = lastUserIndex >= 0 ? formatLatestTurnClock({ ...prompt, now }) : ''
+  const withReminders =
+    !continueReply &&
+    deepseekChatModelSupportsChatbotExtras(prompt.chatModelId || deepseekChatModel())
   const system = buildDeepseekChatSystem({
     ...prompt,
+    now,
+    clockOnLatestTurn: Boolean(clock),
     mode: 'tools',
     searchEnabled,
     harnessEnabled: prompt.harnessEnabled === true,
@@ -552,13 +473,22 @@ function seedWireMessages(
     const m = recent[i]!
     const isLast = i === recent.length - 1
     if (m.role === 'user') {
-      if (isLast && !continueReply) out.push(formatLatestReminder(prompt))
+      if (withReminders) {
+        // Replay earlier markers so the history prefix matches the previous request.
+        const at = isLast ? now : earlierTurnDate(m.createdAt, now)
+        const reminder = at ? formatLatestReminder({ ...prompt, now: at }) : null
+        if (reminder) out.push(reminder)
+      }
       const ids = isLast
         ? [...(m.fileIds || []), ...(lastTurnFileIds || [])]
         : m.fileIds
       out.push({
         role: 'user',
-        content: userContentWithFiles(m.content, ids, skipFiles),
+        content: userContentWithFiles(
+          i === lastUserIndex ? m.content + clock : m.content,
+          ids,
+          skipFiles,
+        ),
       })
       continue
     }
@@ -664,7 +594,9 @@ export async function* streamDeepseekChatHarness(
 
   const thinkingEnabled = opts.thinkingEnabled !== false
   const thinkingAuto = opts.thinkingAuto === true
-  const searchEnabled = opts.searchEnabled === true
+  const chatModelId = String(opts.chatModelId || opts.prompt.chatModelId || deepseekChatModel()).trim() || deepseekChatModel()
+  const chatbotExtras = deepseekChatModelSupportsChatbotExtras(chatModelId)
+  const searchEnabled = opts.searchEnabled === true && chatbotExtras
   const harnessEnabled = opts.harnessEnabled === true
   const chatMode =
     opts.chatMode === 'ask' || opts.chatMode === 'plan'
@@ -697,7 +629,20 @@ export async function* streamDeepseekChatHarness(
     projectAttached,
     chatMode,
   )
-  const chatModelId = String(opts.chatModelId || opts.prompt.chatModelId || deepseekChatModel()).trim() || deepseekChatModel()
+  const pendingImageSearches: ImageSearchStep[] = []
+  let imageSearchUsed = false
+  const imageSearch =
+    opts.imageSearchEnabled === true && chatbotExtras && !continueReply && imageSearchConfigured()
+      ? createImageSearchTurn((step) => pendingImageSearches.push(step))
+      : undefined
+  if (imageSearch) tools.push(DEEPSEEK_CHAT_IMAGE_SEARCH_TOOL)
+  let wantTitle =
+    chatbotExtras &&
+    shouldGenerateChatTitle(messages, {
+      generateTitle: opts.generateTitle,
+      historyOffset: opts.historyOffset,
+      continueReply,
+    })
   const skipFiles = deepseekChatModelIsTextOnly(chatModelId)
   const turnHasFiles =
     Boolean(opts.fileIds?.length) ||
@@ -756,11 +701,13 @@ export async function* streamDeepseekChatHarness(
       agentBrowserEnabled: Boolean(agentBrowser),
       chatModelId,
       visionSkipped: skipFiles && turnHasFiles,
+      imageSearchEnabled: Boolean(imageSearch),
     },
     searchEnabled,
     opts.fileIds,
     continueReply,
     skipFiles,
+    opts.historyOffset,
   )
 
   let announcedThinking = false
@@ -835,7 +782,7 @@ export async function* streamDeepseekChatHarness(
       body.tool_choice = 'auto'
     }
     // Do not set safety_check — product requirement: uncensored chat replies.
-    if (deepseekHost) {
+    if (deepseekHost && wantTitle) {
       body.title = { enabled: true }
     }
 
@@ -919,7 +866,8 @@ export async function* streamDeepseekChatHarness(
       }
 
       const title = delta.title
-      if (typeof title === 'string' && title.trim()) {
+      if (wantTitle && typeof title === 'string' && title.trim()) {
+        wantTitle = false
         yield { kind: 'title', title: title.trim() }
       }
 
@@ -1011,6 +959,7 @@ export async function* streamDeepseekChatHarness(
             userId: opts.userId,
             agentBrowser,
             sandboxSessionId,
+            imageSearch,
             onImage: (image) => {
               pendingImages.push(image)
             },
@@ -1038,6 +987,10 @@ export async function* streamDeepseekChatHarness(
           tool_call_id: call.id,
           content: result,
         })
+      }
+      while (pendingImageSearches.length) {
+        imageSearchUsed = true
+        yield { kind: 'search_step', step: pendingImageSearches.shift()! }
       }
       while (pendingImages.length) {
         const image = pendingImages.shift()!
@@ -1069,7 +1022,7 @@ export async function* streamDeepseekChatHarness(
     // so the turn actually calls deepseek_web_search instead of RELATED chips.
     // Require real source URLs: a bare call_started (announcedSearching) must NOT
     // block recovery when the visible reply is still an empty "I'll check…" promise.
-    const didServerSearch = allSources.size > 0
+    const didServerSearch = allSources.size > 0 || imageSearchUsed
     if (
       searchEnabled &&
       useNativeWeb &&
@@ -1279,7 +1232,8 @@ export async function generateDeepseekChatHarnessReply(
   let imagesSeen = 0
   let projectActionsSeen = 0
   let toolsUsed = false
-  for await (const ev of streamDeepseekChatHarness(messages, opts)) {
+  // A JSON reply has nowhere to show the gallery, so don't pay for one.
+  for await (const ev of streamDeepseekChatHarness(messages, { ...opts, imageSearchEnabled: false })) {
     if (ev.kind === 'reasoning') reasoning += ev.text
     if (ev.kind === 'delta') reply += ev.text
     if (ev.kind === 'content_replace') reply = ev.text

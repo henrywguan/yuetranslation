@@ -21,8 +21,13 @@ import {
 import { setChatAuiEnabled } from '../../../lib/chatAuiFlag'
 import {
   CHAT_INBOX_COMPANION_OPEN_KEY,
+  CHAT_READ_ALOUD_VOICES,
+  CHAT_READ_ALOUD_VOICE_LABEL,
   readChatFlag,
+  readChatReadAloudVoice,
   writeChatFlag,
+  writeChatReadAloudVoice,
+  type ChatReadAloudVoice,
 } from '../../../lib/chatUiPrefs'
 import { openApp } from '../../../lib/siteLinks'
 import { isImeComposingKeyEvent, isImeSafeEnter, useImeComposition } from '../../../lib/ime'
@@ -93,6 +98,7 @@ export function InboxSettingsMenu() {
   const [companionOpen, setCompanionOpen] = useState(() =>
     readChatFlag(CHAT_INBOX_COMPANION_OPEN_KEY, true),
   )
+  const [readAloudVoice, setReadAloudVoice] = useState<ChatReadAloudVoice>(readChatReadAloudVoice)
   const [renaming, setRenaming] = useState(false)
   const [nameDraft, setNameDraft] = useState('')
 
@@ -293,6 +299,39 @@ export function InboxSettingsMenu() {
                   {isDark ? 'Dark mode' : 'Light mode'}
                 </span>
                 <ThemeToggle className="inbox-settings-theme-toggle" />
+              </div>
+              <div
+                className="inbox-settings-celebrate"
+                role="group"
+                aria-label="Read-aloud voice"
+                title="Voice for auto read-aloud replies. Companion voices stay the same."
+              >
+                <span className="inbox-settings-companion-label">Read-aloud voice</span>
+                <div className="inbox-settings-companion-row">
+                  {CHAT_READ_ALOUD_VOICES.map((id) => {
+                    const active = readAloudVoice === id
+                    const { name, hint } = CHAT_READ_ALOUD_VOICE_LABEL[id]
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        aria-label={`${name} — ${hint} read-aloud voice`}
+                        className={`inbox-settings-companion-item inbox-settings-celebrate-item${active ? ' is-active' : ''}`}
+                        onClick={() => {
+                          writeChatReadAloudVoice(id)
+                          setReadAloudVoice(id)
+                        }}
+                      >
+                        <span className="inbox-settings-celebrate-copy">
+                          <span className="inbox-settings-celebrate-name">{name}</span>
+                          <span className="inbox-settings-celebrate-hint">{hint} voice</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
               <div className="inbox-settings-divider" role="separator" />
               <div className="inbox-settings-companion" role="group" aria-label="Companion">

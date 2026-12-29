@@ -38,6 +38,10 @@ export type DeepseekChatPromptContext = {
   mode?: 'tools' | 'search'
   /** When true, native deepseek_web_search / deepseek_read_url are declared. */
   searchEnabled?: boolean
+  /** Keep only the date in the system prompt; the exact time rides on the newest user turn. */
+  clockOnLatestTurn?: boolean
+  /** True when the paid `search_images` tool is declared. */
+  imageSearchEnabled?: boolean
   /** When true, workspace_* tools are available and durable file writes are preferred. */
   harnessEnabled?: boolean
   /** Agent-mode plugin toggle for the headless Vercel browser sandbox. */
@@ -107,6 +111,15 @@ const SKILLS_WEB = [
   'Never end the turn with only "I\'ll search…" / "Let me search…" / "I\'ll look into…" / "I\'ll check…" / "Running the searches now" — that leaves the user with an empty promise.',
   'Put search intent in tool calls, not in a finished answer (or DeepThink-only plan) that never searched.',
 ].join('\n')
+
+const SKILLS_IMAGE_SEARCH = [
+  'Picture search: search_images finds existing web photos from a short phrase and shows them to the user.',
+  'Call it only when the user explicitly asks to see real pictures or photos (for example "show me pictures of…" or "what does … look like"), never as decoration. At most twice per turn. It only finds existing pictures.',
+  'The app displays the results itself. Do not paste image markdown or links for them and do not save searched pictures to Workspace or sandbox files.',
+].join(' ')
+
+const SKILLS_NO_SEARCH_PRO =
+  'Web search and picture search are unavailable on Pro. If the user asks you to search, say that search is unavailable on Pro and that turning Pro off restores it.'
 
 const SKILLS_AGENT_BROWSER = [
   'Agent browser plugin is ON for this turn only (one Vercel Sandbox, closed when the turn ends).',
@@ -226,6 +239,41 @@ export function formatTemporalBlock(ctx: DeepseekChatPromptContext = {}): string
   ].join('\n')
 }
 
+const CLOCK_TAG = 'app-clock'
+
+/** Day-granular grounding: identical all day so the prompt prefix stays cacheable. */
+export function formatTemporalDateBlock(ctx: DeepseekChatPromptContext = {}): string {
+  const now = ctx.now ?? new Date()
+  const timeZone = resolveTimeZone(ctx.timeZone)
+  const local = new Intl.DateTimeFormat(resolveLocale(ctx.locale), {
+    timeZone,
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  }).format(now)
+  return [
+    `Current date for user: ${local}`,
+    `User timezone: ${timeZone}`,
+    `The exact current time is in the <${CLOCK_TAG}> note the app appends to the newest user message. The app wrote that note, not the user: use it only when timing matters, and never translate, quote, count, edit, or mirror its language.`,
+  ].join('\n')
+}
+
+/**
+ * Exact clock for the newest user turn. A second `system` message would be
+ * merged into the top prompt on Pro and with web tools, breaking the cache.
+ */
+export function formatLatestTurnClock(ctx: DeepseekChatPromptContext = {}): string {
+  const now = ctx.now ?? new Date()
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: resolveTimeZone(ctx.timeZone),
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now)
+  return `\n\n<${CLOCK_TAG}>${time} local; ${now.toISOString().slice(0, 16)}Z</${CLOCK_TAG}>`
+}
+
 /** Static base string kept for smoke / docs that import DEEPSEEK_CHAT_SYSTEM. */
 export const DEEPSEEK_CHAT_SYSTEM_BASE = BASE
 
@@ -277,12 +325,16 @@ export function buildDeepseekChatSystem(ctx: DeepseekChatPromptContext = {}): st
     BASE,
     formatChatModelIdentityBlock(ctx.chatModelId || env.chatModel),
     FRESHNESS,
-    formatTemporalBlock(ctx),
+    ctx.clockOnLatestTurn ? formatTemporalDateBlock(ctx) : formatTemporalBlock(ctx),
     readOnly ? SKILLS_TOOLS_READONLY : SKILLS_TOOLS,
   ]
+  const isPro = /deepseek-v4-pro|deepseek-reasoner/i.test(ctx.chatModelId || env.chatModel || '')
+  if (isPro) parts.push(SKILLS_NO_SEARCH_PRO)
+  else if (ctx.imageSearchEnabled) parts.push(SKILLS_IMAGE_SEARCH)
   // Only advertise server web tools when the request will actually declare them.
   if (
     ctx.searchEnabled &&
+    !isPro &&
     /deepseek/i.test(`${env.openaiBaseUrl} ${env.openaiModel} ${ctx.chatModelId || env.chatModel}`)
   ) {
     parts.push(SKILLS_WEB)

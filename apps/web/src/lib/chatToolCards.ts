@@ -3,7 +3,11 @@
  * Maps searchSteps + sandbox SSE activity into Cursor-like expandable chips.
  */
 
-import type { ChatSearchStep } from './chatHistory.js'
+import type { ChatSearchImage, ChatSearchStep } from './chatHistory.js'
+
+/** Mirrors `CHAT_IMAGE_SEARCH_KIND`; kept local so this module stays dependency-free. */
+const IMAGE_SEARCH_KIND = 'text_image_search'
+const IMAGE_SEARCH_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 export type ChatToolCardKind =
   | 'search'
@@ -52,6 +56,62 @@ export function classifyToolStepKind(raw: string): ChatToolCardKind {
   if (/pr|pull_request|review|github/.test(k)) return 'pr'
   if (/tool|function|mcp/.test(k)) return 'tool'
   return 'other'
+}
+
+export type ChatImageGalleryItem = ChatSearchImage & { url: string; siteName: string; expired: boolean }
+
+export type ChatImageGallery = {
+  id: string
+  query: string
+  items: ChatImageGalleryItem[]
+}
+
+export function isImageSearchStep(step: ChatSearchStep): boolean {
+  return step.kind === IMAGE_SEARCH_KIND
+}
+
+/** True once a gallery's temporary thumbnail links are past their lifetime. */
+export function imageSearchExpired(step: ChatSearchStep, createdAt?: number, now = Date.now()): boolean {
+  const expiresAt = step.expiresAt ?? (createdAt ? createdAt + IMAGE_SEARCH_TTL_MS : undefined)
+  return expiresAt !== undefined && now >= expiresAt
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
+/** Credited thumbnails for text image search. Results without a source page are dropped. */
+export function buildImageGalleries(
+  steps: ChatSearchStep[] | undefined,
+  createdAt?: number,
+  now = Date.now(),
+): ChatImageGallery[] {
+  const out: ChatImageGallery[] = []
+  for (const [i, step] of (steps || []).entries()) {
+    if (!step || !isImageSearchStep(step)) continue
+    const expired = imageSearchExpired(step, createdAt, now)
+    const items: ChatImageGalleryItem[] = []
+    for (const img of step.images || []) {
+      const url = String(img?.url || '')
+      const imageUrl = String(img?.imageUrl || '')
+      if (!/^https?:\/\//i.test(url)) continue
+      const siteName = img.siteName?.trim() || hostOf(url)
+      if (!siteName) continue
+      items.push({
+        imageUrl,
+        url,
+        title: img.title,
+        siteName,
+        expired: expired || !/^https:\/\//i.test(imageUrl),
+      })
+    }
+    out.push({ id: `gallery-${i}`, query: step.queries?.[0] || '', items })
+  }
+  return out
 }
 
 export function toolCardLabel(kind: ChatToolCardKind, live?: boolean): string {
@@ -173,6 +233,8 @@ export function buildToolCards(opts: {
   const cards: ChatToolCard[] = []
   const steps = opts.searchSteps || []
   for (let i = 0; i < steps.length; i++) {
+    // Galleries render on their own below the reply.
+    if (isImageSearchStep(steps[i]!)) continue
     const live = Boolean(opts.streaming && i === steps.length - 1 && !opts.sandboxActivities?.length)
     cards.push(toolCardFromSearchStep(steps[i]!, i, { live }))
   }

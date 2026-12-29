@@ -18,6 +18,7 @@ import {
   sortAgentStripDropdown,
 } from '../../../lib/chatSelectionChrome'
 import { ChatDictateButton } from '../../../components/ChatDictateButton'
+import { ChatImageGalleries } from '../../../components/ChatImageGallery'
 import { ChatPluginKeysModal } from '../../../components/ChatPluginKeysModal'
 import { ChatSkillMenu, ChatSourcesList } from '../../../components/ChatShellExtras'
 import { DeepSeekMark } from '../../../components/DeepSeekMark'
@@ -371,6 +372,16 @@ function ToolActivityCards() {
   )
 }
 
+function AssistantImageGalleries() {
+  const steps = useAuiState((s) => {
+    const custom = s.message.metadata?.custom as { searchSteps?: ChatSearchStep[] } | undefined
+    return custom?.searchSteps
+  })
+  const createdAt = useAuiState((s) => s.message.createdAt?.getTime())
+  if (!steps?.length) return null
+  return <ChatImageGalleries steps={steps} createdAt={createdAt} />
+}
+
 function AssistantMessage() {
   const streaming = useAuiState((s) => s.message.status?.type === 'running')
   const isLast = useAuiState((s) => s.message.isLast)
@@ -390,6 +401,7 @@ function AssistantMessage() {
             }}
           />
         </div>
+        <AssistantImageGalleries />
       </div>
       {!streaming && sources.length ? (
         <ChatSourcesList sources={sources} defaultOpen={sources.length <= 4} />
@@ -841,8 +853,9 @@ function ComposerChrome({
     setAtOpen(false)
   }
 
+  const proActive = proOn && composerMode === 'agent'
   const toolsOnCount =
-    (autoOn ? 1 : Number(deepThink) + Number(searchOn)) +
+    (autoOn ? 1 : Number(deepThink) + Number(searchOn && !proActive)) +
     Number(harnessOn) +
     Number(richLayout) +
     enabledPlugins.length
@@ -1031,18 +1044,20 @@ function ComposerChrome({
           </button>
           <button
             type="button"
-            className={`aui-toggle${autoOn ? ' is-managed' : ''}${!autoOn && searchOn ? ' is-on' : ''}`}
-            aria-pressed={autoOn ? false : searchOn}
-            aria-disabled={autoOn || busy}
-            disabled={busy}
+            className={`aui-toggle${autoOn || proActive ? ' is-managed' : ''}${!proActive && !autoOn && searchOn ? ' is-on' : ''}`}
+            aria-pressed={autoOn || proActive ? false : searchOn}
+            aria-disabled={proActive || autoOn || busy}
+            disabled={proActive || busy}
             title={
-              autoOn
-                ? 'Managed by Auto — click to force Search and exit Auto'
-                : 'Search'
+              proActive
+                ? 'Search is unavailable on Pro. Turn Pro off to search with Flash.'
+                : autoOn
+                  ? 'Managed by Auto — click to force Search and exit Auto'
+                  : 'Search'
             }
             onClick={() => setSearchOn(autoOn ? true : !searchOn)}
           >
-            Search
+            {proActive ? 'Search off (Pro)' : 'Search'}
           </button>
           <button
             type="button"
@@ -1062,7 +1077,7 @@ function ComposerChrome({
             title={
               composerMode !== 'agent'
                 ? 'Pro is available in Agent mode'
-                : 'Pro — deepseek-v4-pro for harder Agent turns. Text-only; attachments are skipped. Default stays Flash.'
+                : 'Pro — deepseek-v4-pro for harder Agent turns. Search is unavailable on Pro. Text-only; attachments are skipped. Default stays Flash.'
             }
             onClick={() => setProOn(!proOn)}
           >
@@ -1180,6 +1195,12 @@ function ComposerChrome({
 
       {skillSuggestions.length ? (
         <ChatSkillMenu skills={skillSuggestions} onPick={pickSkill} />
+      ) : null}
+
+      {proActive ? (
+        <p className="aui-pro-vision-warn" role="status">
+          Search is unavailable on Pro. Turn Pro off to search with Flash.
+        </p>
       ) : null}
 
       {proOn && composerMode === 'agent' && pendingFiles.length ? (

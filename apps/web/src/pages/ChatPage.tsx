@@ -8,6 +8,8 @@ import {
   ChatThreadRow,
   ChatUserFiles,
 } from '../components/ChatShellExtras'
+import { ChatImageGalleries } from '../components/ChatImageGallery'
+import { CHAT_ATTACH_ACCEPT } from '../lib/chatFileTypes'
 import { ChatWorkspacePanel } from '../components/ChatWorkspacePanel'
 import { DeepSeekMark } from '../components/DeepSeekMark'
 import { IosHomescreenTip } from '../components/IosHomescreenGuide'
@@ -84,6 +86,12 @@ import { StreamingDeepseekChatTts, speakDeepseekChatText } from '../lib/chatDeep
 import { chatSpeakLang, mergeDictateText } from '../lib/chatVoice'
 import {
   apiMessagesFromThread,
+  CHAT_IMAGE_SEARCH_KIND,
+  apiHistoryOffsetFromThread,
+  canAutoTitleChatThread,
+  keepManualChatTitle,
+  renameChatThreadByUser,
+  resetManualChatTitle,
   appendChatMessage,
   deleteChatThread,
   emptyThread,
@@ -118,6 +126,7 @@ import {
   clampChatWorkspacePanelWidth,
   readChatFlag,
   readChatPluginIds,
+  readChatReadAloudVoice,
   readChatWorkspacePanelWidth,
   writeChatFlag,
   writeChatPluginIds,
@@ -350,7 +359,8 @@ function ReasoningPanel({
   )
 }
 
-function SearchStepsList({ steps }: { steps: ChatSearchStep[] }) {
+function SearchStepsList({ steps: all }: { steps: ChatSearchStep[] }) {
+  const steps = all.filter((s) => s.kind !== CHAT_IMAGE_SEARCH_KIND)
   if (!steps.length) return null
   const imageSteps = steps.filter((s) => s.images?.length)
   return (
@@ -477,7 +487,10 @@ function MessageActions({
     speakAbortRef.current = controller
     setDsSpeaking(true)
     try {
-      await speakDeepseekChatText(text, { signal: controller.signal })
+      await speakDeepseekChatText(text, {
+        signal: controller.signal,
+        voiceId: readChatReadAloudVoice(),
+      })
     } catch {
       /* ignore abort / network */
     } finally {
@@ -645,7 +658,7 @@ function AssistantBody({
 
   return (
     <>
-      {(message.reasoning || (streaming && thinking) || message.searchSteps?.length) && (
+      {(message.reasoning || (streaming && thinking) || message.searchSteps?.some((s) => s.kind !== CHAT_IMAGE_SEARCH_KIND)) && (
         <ReasoningPanel
           reasoning={message.reasoning || ''}
           thoughtMs={message.thoughtMs}
@@ -682,6 +695,9 @@ function AssistantBody({
           '…'
         )}
       </div>
+      {message.searchSteps?.length ? (
+        <ChatImageGalleries steps={message.searchSteps} createdAt={message.createdAt} />
+      ) : null}
       {!streaming && message.sources?.length ? (
         <ChatSourcesList sources={message.sources} defaultOpen={message.sources.length <= 4} />
       ) : null}
@@ -990,12 +1006,12 @@ export function ChatPage() {
 
   /** Update React state only — no localStorage. Used for throttled stream paints. */
   const paintThread = (thread: ChatThread) => {
-    setThreads((prev) => [thread, ...prev.filter((t) => t.id !== thread.id)])
+    setThreads((prev) => [keepManualChatTitle(thread), ...prev.filter((t) => t.id !== thread.id)])
   }
 
   /** Persist to disk + React (send start/end, errors — not every token). */
   const persist = (thread: ChatThread) => {
-    setThreads((prev) => upsertChatThread(thread, prev))
+    setThreads((prev) => upsertChatThread(keepManualChatTitle(thread), prev))
   }
 
   const armNewChatCooldown = () => {
@@ -1078,6 +1094,7 @@ export function ChatPage() {
     opts?: { continueFromId?: string; seedAlternates?: ChatMessage['alternates'] },
   ) => {
     let thread = baseThread
+    resetManualChatTitle(baseThread.id)
     let assistantId: string
     let assembled = ''
     let reasoning = ''
@@ -1129,7 +1146,7 @@ export function ChatPage() {
     streamTtsRef.current?.stop()
     streamTtsRef.current = null
     const liveTts =
-      canAutoSpeak && autoSpeak ? new StreamingDeepseekChatTts({ voiceId: 'stella' }) : null
+      canAutoSpeak && autoSpeak ? new StreamingDeepseekChatTts({ voiceId: readChatReadAloudVoice() }) : null
     streamTtsRef.current = liveTts
 
     // Coalesce stream paints — never persist per token (idle disk write at end).
@@ -1228,8 +1245,12 @@ export function ChatPage() {
     try {
       const wireMessages = continueFromId
         ? apiMessagesFromThread(thread).filter((m) => m.content.trim())
-        : apiMessagesFromThread(thread).filter((m) => m.content.trim())
+        : apiMessagesFromThread(thread, { withTimestamps: true }).filter((m) => m.content.trim())
+      const proTurn = proOnRef.current
+      let wantTitle = !continueFromId && !proTurn && canAutoTitleChatThread(thread)
       await streamDeepseekChat(wireMessages, {
+        generateTitle: wantTitle,
+        historyOffset: apiHistoryOffsetFromThread(thread),
         thinking: autoOnRef.current ? 'auto' : deepThink,
         search: autoOnRef.current ? 'auto' : searchOn,
         harness: harnessOnRef.current,
@@ -1285,6 +1306,8 @@ export function ChatPage() {
           schedulePaint()
         },
         onTitle: (title) => {
+          if (!wantTitle || !canAutoTitleChatThread(baseThread)) return
+          wantTitle = false
           thread = renameChatThread(thread, title)
           schedulePaint()
         },
@@ -1343,9 +1366,11 @@ export function ChatPage() {
         persist(thread)
         // Never leave a silent "I'll look into…" stopover when Search was on.
         // call_started search_steps alone are not evidence — need source URLs.
-        const hadSearchChrome = Boolean(sources?.length)
+        const hadSearchChrome =
+          Boolean(sources?.length) || searchSteps.some((s) => s.kind === CHAT_IMAGE_SEARCH_KIND)
         if (
           searchOn &&
+          !proTurn &&
           !hadSearchChrome &&
           !continueFromId &&
           looksLikeDeferredSearchTurn(assembled, reasoning)
@@ -1746,7 +1771,9 @@ export function ChatPage() {
               busy={busy}
               onSelect={() => selectThread(t.id)}
               onDelete={() => removeThread(t.id)}
-              onRename={(title) => patchThread(renameChatThread(t, title))}
+              onRename={(title) =>
+                patchThread(busy ? renameChatThreadByUser(t, title) : renameChatThread(t, title))
+              }
               onTogglePin={() => patchThread(setChatThreadPinned(t, !t.pinned))}
               onToggleArchive={() => patchThread(setChatThreadArchived(t, !t.archived))}
               onExportMd={() =>
@@ -2087,12 +2114,15 @@ export function ChatPage() {
               </button>
               <button
                 type="button"
-                className={`ds-chat-toggle${autoOn ? ' is-managed' : ''}${!autoOn && searchOn ? ' is-on' : ''}`}
-                aria-pressed={autoOn ? false : searchOn}
+                className={`ds-chat-toggle${autoOn || proOn ? ' is-managed' : ''}${!proOn && !autoOn && searchOn ? ' is-on' : ''}`}
+                aria-pressed={autoOn || proOn ? false : searchOn}
+                disabled={proOn}
                 title={
-                  autoOn
-                    ? 'Managed by Auto — click to force Search and exit Auto'
-                    : 'Search + DeepThink = deep thinking search'
+                  proOn
+                    ? 'Search is unavailable on Pro. Turn Pro off to search with Flash.'
+                    : autoOn
+                      ? 'Managed by Auto — click to force Search and exit Auto'
+                      : 'Search + DeepThink = deep thinking search'
                 }
                 onClick={() => {
                   writeFlag(AUTO_KEY, false)
@@ -2105,7 +2135,7 @@ export function ChatPage() {
                 }}
               >
                 {SEARCH_ICON}
-                Search
+                {proOn ? 'Search off (Pro)' : 'Search'}
               </button>
               <button
                 type="button"
@@ -2131,7 +2161,7 @@ export function ChatPage() {
                 type="button"
                 className={`ds-chat-toggle${proOn ? ' is-on' : ''}`}
                 aria-pressed={proOn}
-                title="Pro — deepseek-v4-pro for harder turns. Text-only; attachments are skipped. Default stays Flash."
+                title="Pro — deepseek-v4-pro for harder turns. Search is unavailable on Pro. Text-only; attachments are skipped. Default stays Flash."
                 onClick={() => {
                   setProOn((v) => {
                     const next = !v
@@ -2321,6 +2351,11 @@ export function ChatPage() {
             {skillSuggestions.length ? (
               <ChatSkillMenu skills={skillSuggestions} onPick={pickSkill} />
             ) : null}
+            {proOn ? (
+              <p className="ds-chat-pro-vision-warn" role="status">
+                Search is unavailable on Pro. Turn Pro off to search with Flash.
+              </p>
+            ) : null}
             {proOn && pendingFiles.length ? (
               <p className="ds-chat-pro-vision-warn" role="status">
                 Pro is text-only. Attachments stay listed here and are skipped on send. Turn Pro off to use Flash vision.
@@ -2360,7 +2395,7 @@ export function ChatPage() {
                 ref={fileInputRef}
                 type="file"
                 className="ds-chat-file-input"
-                accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif,.txt,.md"
+                accept={CHAT_ATTACH_ACCEPT}
                 disabled={busy || !unlocked || uploadingFile}
                 onChange={(e) => void onPickFile(e.target.files?.[0] || null)}
               />

@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const store = new Map<string, string>()
+;(globalThis as { localStorage?: unknown }).localStorage = {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => void store.set(k, v),
+  removeItem: (k: string) => void store.delete(k),
+}
+
+const h = await import('./chatHistory.js')
+const prefs = await import('./chatUiPrefs.js')
+const { buildImageGalleries, buildToolCards } = await import('./chatToolCards.js')
+const { matchesSearch } = await import('./chatInbox.js')
+const { CHAT_ATTACH_ACCEPT, isChatUserDataFile } = await import('./chatFileTypes.js')
+
+// Titles
+const { thread: t1 } = h.appendChatMessage(h.emptyThread(), 'user', 'Tell me about ferries')
+const { thread: t2, message } = h.appendChatMessage(t1, 'assistant', '')
+assert.ok(h.canAutoTitleChatThread(t2))
+const t3 = h.patchAssistantContent(t2, message.id, 'The Star Ferry crosses the harbour.')
+assert.ok(!h.canAutoTitleChatThread(h.appendChatMessage(t3, 'user', 'More').thread))
+assert.ok(!h.canAutoTitleChatThread(h.renameChatThread(t2, 'Mine')))
+h.renameChatThreadByUser(t2, 'Mine')
+assert.ok(!h.canAutoTitleChatThread(t1))
+assert.equal(h.keepManualChatTitle(t3).title, 'Mine')
+h.resetManualChatTitle(t1.id)
+assert.equal(h.keepManualChatTitle(t3).title, t3.title)
+
+// Wire extras
+const wire = h.apiMessagesFromThread(t3, { withTimestamps: true })
+assert.equal(wire[0]!.createdAt, t1.messages[0]!.createdAt)
+assert.equal(wire[1]!.createdAt, undefined)
+const long = { ...t3, messages: Array.from({ length: 50 }, (_, i) => ({ ...message, id: `m${i}`, content: 'x' })) }
+assert.equal(h.apiHistoryOffsetFromThread(long), 2)
+assert.equal(h.apiHistoryOffsetFromThread(t3), 0)
+
+// Gallery
+const step = {
+  kind: h.CHAT_IMAGE_SEARCH_KIND,
+  queries: ['ferry'],
+  expiresAt: 1_000,
+  images: [
+    { imageUrl: 'https://t.example/1', url: 'https://www.example.com/a', title: 'Ferry' },
+    { imageUrl: 'https://t.example/2', url: 'javascript:alert(1)' },
+  ],
+}
+const [live] = buildImageGalleries([step], undefined, 500)
+assert.equal(live!.items.length, 1)
+assert.equal(live!.items[0]!.siteName, 'example.com')
+assert.equal(live!.items[0]!.expired, false)
+assert.equal(buildImageGalleries([step], undefined, 1_000)[0]!.items[0]!.expired, true)
+assert.equal(
+  buildImageGalleries([{ ...step, expiresAt: undefined }], 1, 8 * 86_400_000)[0]!.items[0]!.expired,
+  true,
+)
+assert.deepEqual(buildImageGalleries([{ kind: step.kind, queries: ['q'] }])[0]!.items, [])
+assert.equal(buildToolCards({ searchSteps: [step, { kind: 'search' }] }).length, 1)
+h.writeChatThreads([h.patchAssistantContent(t3, message.id, 'Here', { searchSteps: [step] })])
+assert.equal(h.readChatThreads()[0]!.messages[1]!.searchSteps![0]!.expiresAt, 1_000)
+
+// Sidebar search
+const hits = new Set(h.searchChatThreads([t3], 'harbour').map((t) => t.id))
+assert.ok(matchesSearch(t3.title, 'harbour', t3.id, hits))
+assert.ok(!matchesSearch('Other', 'harbour', 'nope', hits))
+
+// Voice
+assert.equal(prefs.readChatReadAloudVoice(), 'stella')
+prefs.writeChatReadAloudVoice('tide')
+assert.equal(prefs.readChatReadAloudVoice(), 'tide')
+store.set(prefs.CHAT_READ_ALOUD_VOICE_KEY, 'bogus')
+assert.equal(prefs.readChatReadAloudVoice(), 'stella')
+
+// Files
+assert.ok(isChatUserDataFile('data.csv', 'application/vnd.ms-excel'))
+assert.ok(isChatUserDataFile('book.epub'))
+assert.ok(!isChatUserDataFile('doc.pdf', 'application/pdf'))
+assert.ok(CHAT_ATTACH_ACCEPT.includes('.xlsx'))
+const exts = (src: string) => src.match(/CHAT_USER_DATA_EXTS = \[([^\]]*)\]/)![1]
+assert.equal(
+  exts(readFileSync(new URL('./chatFileTypes.ts', import.meta.url), 'utf8')),
+  exts(readFileSync(new URL('../../../api/src/deepseekChatFiles.ts', import.meta.url), 'utf8')),
+)
+
+for (const f of ['../pages/ChatPage.tsx', '../pages/chat/aui/ChatAuiThread.tsx']) {
+  assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /Search is unavailable on Pro/)
+}
+
+console.log('chatUpgrades.smoke: ok')

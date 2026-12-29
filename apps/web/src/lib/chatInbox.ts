@@ -1007,9 +1007,16 @@ export function projectNestedViews(
     })
 }
 
-export function matchesSearch(title: string, query: string): boolean {
+/** Matches the title, or the linked thread when it is among message-text hits. */
+export function matchesSearch(
+  title: string,
+  query: string,
+  threadId?: string,
+  messageHits?: ReadonlySet<string>,
+): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
+  if (threadId && messageHits?.has(threadId)) return true
   return title.toLowerCase().includes(q)
 }
 

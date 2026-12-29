@@ -24,10 +24,16 @@ export const DeepseekChatMessageSchema = z.object({
   reasoning: z.string().trim().max(DEEPSEEK_CHAT_CONTENT_MAX).optional(),
   /** DeepSeek Files API ids on user turns (replayed every request for multi-turn context). */
   fileIds: z.array(z.string().regex(/^file-api-/)).max(5).optional(),
+  /** Epoch ms — dates the metadata marker replayed on earlier user turns. */
+  createdAt: z.number().finite().nonnegative().optional(),
 })
 
 export const DeepseekChatBodySchema = z.object({
   messages: z.array(DeepseekChatMessageSchema).min(1).max(DEEPSEEK_CHAT_MESSAGES_MAX),
+  /** Messages the client dropped before `messages[0]`, so chunked trimming stays aligned. */
+  historyOffset: z.number().int().min(0).max(1_000_000).optional(),
+  /** `false` when the thread already has a name. Omit = infer from the first turn. */
+  generateTitle: z.boolean().optional(),
   /**
    * DeepThink toggle — default on for DeepSeek hosts when boolean/omit.
    * `'auto'` = server heuristic (token-saving Auto profile).
@@ -178,6 +184,9 @@ export type DeepseekChatStreamEvent =
 /** Keep last N turns so prompts stay bounded. */
 export const DEEPSEEK_CHAT_HISTORY_LIMIT = 24
 
+/** Past the limit, drop this many messages at once so the cached prefix holds for several turns. */
+export const DEEPSEEK_CHAT_HISTORY_TRIM_CHUNK = 8
+
 /** Cheap / thinking-off output budget. */
 export const DEEPSEEK_CHAT_MAX_TOKENS_FAST = 16_384
 
@@ -234,6 +243,14 @@ export function resolveDeepseekChatTurnModel(opts: {
 /** Pro (and reasoner pins) cannot see images or Files API attachments. */
 export function deepseekChatModelIsTextOnly(modelId: string): boolean {
   return /deepseek-v4-pro|deepseek-reasoner/i.test(String(modelId || ''))
+}
+
+/**
+ * DeepSeek chatbot extensions (`title`, `latest_reminder`, native web tools).
+ * Pro answers 400 to each of them.
+ */
+export function deepseekChatModelSupportsChatbotExtras(modelId: string): boolean {
+  return !deepseekChatModelIsTextOnly(modelId)
 }
 
 /** True when chat should use DeepSeek thinking mode (default on for DeepSeek hosts/models). */
@@ -295,12 +312,33 @@ export function deepseekChatLlmExtras(
   }
 }
 
+/**
+ * Newest messages, never more than `limit`. The start index moves in whole
+ * chunks of absolute position, so consecutive turns share a cacheable prefix.
+ */
 export function recentDeepseekChatMessages(
   messages: DeepseekChatMessage[],
   limit = DEEPSEEK_CHAT_HISTORY_LIMIT,
+  historyOffset = 0,
 ): DeepseekChatMessage[] {
-  if (messages.length <= limit) return messages
-  return messages.slice(-limit)
+  const offset = Math.max(0, Math.floor(historyOffset) || 0)
+  const excess = offset + messages.length - limit
+  if (excess <= 0) return messages
+  const chunk = Math.max(1, Math.min(DEEPSEEK_CHAT_HISTORY_TRIM_CHUNK, Math.floor(limit / 2)))
+  const start = Math.ceil(excess / chunk) * chunk - offset
+  return start > 0 ? messages.slice(start) : messages
+}
+
+/**
+ * Ask for a conversation title on the first exchange only. DeepSeek can hold
+ * the end of a response up to 5s for it.
+ */
+export function shouldGenerateChatTitle(
+  messages: DeepseekChatMessage[],
+  opts: { generateTitle?: boolean; historyOffset?: number; continueReply?: boolean } = {},
+): boolean {
+  if (opts.generateTitle === false || opts.continueReply || opts.historyOffset) return false
+  return !messages.some((m) => m.role === 'assistant')
 }
 
 export function deepseekChatTurnLimit(plan: string, isAdmin: boolean): number {

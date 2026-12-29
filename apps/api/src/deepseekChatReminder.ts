@@ -1,0 +1,185 @@
+/**
+ * DeepSeek `latest_reminder` language table.
+ *
+ * The API accepts only its listed native language names and rejects (400) any
+ * weekday that is not spelled exactly as it expects in that language. Intl
+ * output differs for several languages (case, spelling), so these values are
+ * the ones the API itself reports. Languages absent here get no reminder.
+ */
+
+/** Weekday names by reminder language, Sunday first. */
+const REMINDER_WEEKDAYS: Record<string, readonly string[]> = {
+  'Afrikaans': ['Sondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrydag', 'Saterdag'],
+  'Azərbaycanca': ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'],
+  'Deutsch': ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'],
+  'English': ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  'Filipino': ['Linggo', 'Lunes', 'Martes', 'Miyerkules', 'Huwebes', 'Biyernes', 'Sabado'],
+  'Indonesia': ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'],
+  'Kiswahili': ['Jumapili', 'Jumatatu', 'Jumanne', 'Jumatano', 'Alhamisi', 'Ijumaa', 'Jumamosi'],
+  'Melayu': ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'],
+  'Nederlands': ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag'],
+  'TiếngViệt': ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'],
+  'Türkçe': ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'],
+  'català': ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'],
+  'dansk': ['Søndag', 'Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag'],
+  'eesti': ['Pühapäev', 'Esmaspäev', 'Teisipäev', 'Kolmapäev', 'Neljapäev', 'Reede', 'Laupäev'],
+  'español': ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
+  'euskara': ['Igandea', 'Astelehena', 'Asteartea', 'Asteazkena', 'Osteguna', 'Ostirala', 'Larunbata'],
+  'français': ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'],
+  'galego': ['Domingo', 'Luns', 'Martes', 'Mércores', 'Xoves', 'Venres', 'Sábado'],
+  'hrvatski': ['Nedjelja', 'Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota'],
+  'isiZulu': ['ISonto', 'UMsombuluko', 'ULwesibili', 'ULwesithathu', 'ULwesine', 'ULwesihlanu', 'UMgqibelo'],
+  'italiano': ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'],
+  'latviešu': ['Svētdiena', 'Pirmdiena', 'Otrdiena', 'Trešdiena', 'Ceturtdiena', 'Piektdiena', 'Sestdiena'],
+  'lietuvių': ['Sekmadienis', 'Pirmadienis', 'Antradienis', 'Trečiadienis', 'Ketvirtadienis', 'Penktadienis', 'Šeštadienis'],
+  'magyar': ['Vasárnap', 'Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat'],
+  'polski': ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'],
+  'português': ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'],
+  'română': ['Duminică', 'Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă'],
+  'shqip': ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'],
+  'slovenčina': ['Nedeľa', 'Pondelok', 'Utorok', 'Streda', 'Štvrtok', 'Piatok', 'Sobota'],
+  'slovenščina': ['Nedelja', 'Ponedeljek', 'Torek', 'Sreda', 'Četrtek', 'Petek', 'Sobota'],
+  'suomi': ['Sunnuntai', 'Maanantaina', 'Tiistaina', 'Keskiviikkona', 'Torstaina', 'Perjantaina', 'Lauantaina'],
+  'svenska': ['Söndag', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag'],
+  'íslenska': ['Sunnudagur', 'Mánudagur', 'Þriðjudagur', 'Miðvikudagur', 'Fimmtudagur', 'Föstudagur', 'Laugardagur'],
+  'čeština': ['Neděle', 'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota'],
+  'Ελληνικά': ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'],
+  'беларуская': ['Нядзеля', 'Панядзелак', 'Аўторак', 'Серада', 'Чацвер', 'Пятніца', 'Субота'],
+  'български': ['Неделя', 'Понеделник', 'Вторник', 'Сряда', 'Четвъртък', 'Петък', 'Събота'],
+  'кыргызча': ['Жекшемби', 'Дүйшөмбү', 'Шейшемби', 'Шаршемби', 'Бейшемби', 'Жума', 'Ишемби'],
+  'македонски': ['Недела', 'Понеделник', 'Вторник', 'Среда', 'Четврток', 'Петок', 'Сабота'],
+  'монгол': ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба'],
+  'русский': ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'],
+  'српски': ['Недеља', 'Понедељак', 'Уторак', 'Среда', 'Четвртак', 'Петак', 'Субота'],
+  'українська': ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'Пʼятниця', 'Субота'],
+  'қазақтілі': ['Жексенбі', 'Дүйсенбі', 'Сейсенбі', 'Сәрсенбі', 'Бейсенбі', 'Жұма', 'Сенбі'],
+  'հայերեն': ['Կիրակի', 'Երկուշաբթի', 'Երեքշաբթի', 'Չորեքշաբթի', 'Հինգշաբթի', 'Ուրբաթ', 'Շաբաթ'],
+  'עברית': ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'יום שבת'],
+  'اردو': ['اتوار', 'پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ'],
+  'العربية': ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+  'فارسی': ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'],
+  'नेपाली': ['आइतबार', 'सोमबार', 'मङ्गलबार', 'बुधबार', 'बिहिबार', 'शुक्रबार', 'शनिबार'],
+  'मराठी': ['रविवार', 'सोमवार', 'मंगळवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
+  'हिन्दी': ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
+  'বাংলা': ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'],
+  'ਪੰਜਾਬੀ': ['ਐਤਵਾਰ', 'ਸੋਮਵਾਰ', 'ਮੰਗਲਵਾਰ', 'ਬੁੱਧਵਾਰ', 'ਵੀਰਵਾਰ', 'ਸ਼ੁੱਕਰਵਾਰ', 'ਸ਼ਨਿੱਚਰਵਾਰ'],
+  'ગુજરાતી': ['રવિવાર', 'સોમવાર', 'મંગળવાર', 'બુધવાર', 'ગુરુવાર', 'શુક્રવાર', 'શનિવાર'],
+  'தமிழ்': ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'],
+  'తెలుగు': ['ఆదివారం', 'సోమవారం', 'మంగళవారం', 'బుధవారం', 'గురువారం', 'శుక్రవారం', 'శనివారం'],
+  'ಕನ್ನಡ': ['ಭಾನುವಾರ', 'ಸೋಮವಾರ', 'ಮಂಗಳವಾರ', 'ಬುಧವಾರ', 'ಗುರುವಾರ', 'ಶುಕ್ರವಾರ', 'ಶನಿವಾರ'],
+  'മലയാളം': ['ഞായറാഴ്‌ച', 'തിങ്കളാഴ്‌ച', 'ചൊവ്വാഴ്ച', 'ബുധനാഴ്‌ച', 'വ്യാഴാഴ്‌ച', 'വെള്ളിയാഴ്‌ച', 'ശനിയാഴ്‌ച'],
+  'සිංහල': ['ඉරිදා', 'සඳුදා', 'අඟහරුවාදා', 'බදාදා', 'බ්‍රහස්පතින්දා', 'සිකුරාදා', 'සෙනසුරාදා'],
+  'ไทย': ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'],
+  'ລາວ': ['ວັນອາທິດ', 'ວັນຈັນ', 'ວັນອັງຄານ', 'ວັນພຸດ', 'ວັນພະຫັດ', 'ວັນສຸກ', 'ວັນເສົາ'],
+  'မြန်မာ': ['တနင်္ဂနွေ', 'တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ'],
+  'ქართული': ['კვირა', 'ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი'],
+  'አማርኛ': ['እሑድ', 'ሰኞ', 'ማክሰኞ', 'ረቡዕ', 'ሐሙስ', 'ዓርብ', 'ቅዳሜ'],
+  'ខ្មែរ': ['អាទិត្យ', 'ច័ន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'],
+  '中文': ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+  '中文繁體': ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+  '中文香港': ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+  '日本語': ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日'],
+  '한국어': ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'],
+}
+
+/** Account Hub primary codes and BCP-47 primary subtags → reminder language. */
+const REMINDER_LANGUAGE_BY_CODE = new Map<string, string>(Object.entries({
+  en: 'English',
+  zh: '中文',
+  cmn: '中文',
+  sichuan: '中文',
+  wuu: '中文',
+  yue: '中文香港',
+  ja: '日本語',
+  ko: '한국어',
+  es: 'español',
+  fr: 'français',
+  de: 'Deutsch',
+  vi: 'TiếngViệt',
+  th: 'ไทย',
+  id: 'Indonesia',
+  ms: 'Melayu',
+  tl: 'Filipino',
+  pt: 'português',
+  hi: 'हिन्दी',
+  ar: 'العربية',
+  ta: 'தமிழ்',
+  tr: 'Türkçe',
+  bn: 'বাংলা',
+  te: 'తెలుగు',
+  gu: 'ગુજરાતી',
+  kn: 'ಕನ್ನಡ',
+  pl: 'polski',
+  ro: 'română',
+  cs: 'čeština',
+  el: 'Ελληνικά',
+  hu: 'magyar',
+  sv: 'svenska',
+  ru: 'русский',
+  uk: 'українська',
+  he: 'עברית',
+  fa: 'فارسی',
+  ur: 'اردو',
+  ml: 'മലയാളം',
+  mr: 'मराठी',
+  si: 'සිංහල',
+  ne: 'नेपाली',
+  da: 'dansk',
+  fi: 'suomi',
+  sk: 'slovenčina',
+  hr: 'hrvatski',
+  ca: 'català',
+  az: 'Azərbaycanca',
+  kk: 'қазақтілі',
+  bg: 'български',
+  sr: 'српски',
+  sw: 'Kiswahili',
+  af: 'Afrikaans',
+  et: 'eesti',
+  lv: 'latviešu',
+  lt: 'lietuvių',
+  eu: 'euskara',
+  gl: 'galego',
+  is: 'íslenska',
+  sq: 'shqip',
+  zu: 'isiZulu',
+  mk: 'македонски',
+  mn: 'монгол',
+  hy: 'հայերեն',
+  ka: 'ქართული',
+  am: 'አማርኛ',
+  lo: 'ລາວ',
+  km: 'ខ្មែរ',
+  my: 'မြန်မာ',
+  it: 'italiano',
+  nl: 'Nederlands',
+  pa: 'ਪੰਜਾਬੀ',
+  be: 'беларуская',
+  ky: 'кыргызча',
+  sl: 'slovenščina',
+  eses: 'español',
+  arsa: 'العربية',
+  ptpt: 'português',
+  fil: 'Filipino',
+  iw: 'עברית',
+}))
+
+/** Supported DeepSeek reminder language, or null when it has none. */
+export function reminderLanguage(code: string): string | null {
+  const raw = String(code || '')
+    .trim()
+    .toLowerCase()
+    .replace(/_/g, '-')
+  const [base = '', ...subtags] = raw.split('-')
+  if (base === 'zh' || base === 'cmn') {
+    if (subtags.includes('hk') || subtags.includes('mo')) return '中文香港'
+    if (subtags.includes('tw') || subtags.includes('hant')) return '中文繁體'
+  }
+  return REMINDER_LANGUAGE_BY_CODE.get(base) ?? null
+}
+
+/** Weekday for a `YYYY-MM-DD` date in the reminder language. */
+export function reminderWeekday(date: string, language: string): string | null {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay()
+  return REMINDER_WEEKDAYS[language]?.[day] ?? null
+}
