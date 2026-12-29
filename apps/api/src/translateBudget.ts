@@ -10,7 +10,10 @@ type Completion = OpenAI.Chat.Completions.ChatCompletion
 
 /** Source length in English-equivalent characters. At or below this the call site's limit stays. */
 export const SHORT_SOURCE_UNITS = 120
-/** Up to this length one alternative is requested; beyond it none. */
+/**
+ * Up to this length one alternative is requested; beyond it none.
+ * Keep `MAX_ALTERNATIVES_SOURCE_CHARS` in apps/web/src/lib/storeTranslate.ts in sync.
+ */
 export const MEDIUM_SOURCE_UNITS = 500
 export const MAX_TRANSLATE_TOKENS = 6000
 export const MAX_TRANSLATE_RETRY_TOKENS = 8000

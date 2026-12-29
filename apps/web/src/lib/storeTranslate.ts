@@ -248,6 +248,12 @@ function sanitizeTranslation(to: Lang, text: string, source?: string): string | 
 }
 
 /**
+ * Above this length the API requests no alternatives (`MEDIUM_SOURCE_UNITS` in
+ * apps/api/src/translateBudget.ts), so a second call would only repeat the translation.
+ */
+const MAX_ALTERNATIVES_SOURCE_CHARS = 500
+
+/**
  * After a lean typed EN→ZH primary lands, fetch alternatives/definitions in the
  * background so the first paint stays fast.
  */
@@ -546,6 +552,7 @@ export async function runTranslation(
       lang === 'en' &&
       isChineseLang(to) &&
       lean &&
+      text.trim().length <= MAX_ALTERNATIVES_SOURCE_CHARS &&
       !signal.aborted &&
       pending.get(lang) === seq
     ) {

@@ -86,4 +86,10 @@ for (const f of ['../pages/ChatPage.tsx', '../pages/chat/aui/ChatAuiThread.tsx']
   assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /Search is unavailable on Pro/)
 }
 
+const limit = (f: string, name: string) =>
+  readFileSync(new URL(f, import.meta.url), 'utf8').match(new RegExp(`const ${name} = (\\d+)`))?.[1]
+const apiAltLimit = limit('../../../api/src/translateBudget.ts', 'MEDIUM_SOURCE_UNITS')
+assert.ok(apiAltLimit)
+assert.equal(limit('./storeTranslate.ts', 'MAX_ALTERNATIVES_SOURCE_CHARS'), apiAltLimit)
+
 console.log('chatUpgrades.smoke: ok')
