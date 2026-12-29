@@ -2592,11 +2592,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       onRename: async (threadId: string, newTitle: string) => {
         const cur = threadsRef.current.find((t) => t.id === threadId)
         if (!cur) return
-        persist(
-          busyThreadIdsRef.current.has(threadId)
-            ? renameChatThreadByUser(cur, newTitle)
-            : renameChatThread(cur, newTitle),
-        )
+        persist(renameChatThreadByUser(cur, newTitle, busyThreadIdsRef.current.has(threadId)))
       },
       onArchive: async (threadId: string) => {
         archiveThread(threadId, true)

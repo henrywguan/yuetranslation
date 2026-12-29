@@ -605,9 +605,11 @@ export function renameChatThread(thread: ChatThread, title: string): ChatThread 
 /** Manual renames from this session, so an in-flight stream snapshot can't undo them. */
 const manualTitles = new Map<string, string>()
 
-export function renameChatThreadByUser(thread: ChatThread, title: string): ChatThread {
+export function renameChatThreadByUser(thread: ChatThread, title: string, streaming = true): ChatThread {
   const next = renameChatThread(thread, title)
-  if (next !== thread) manualTitles.set(thread.id, next.title)
+  if (next === thread) return next
+  if (streaming) manualTitles.set(thread.id, next.title)
+  else manualTitles.delete(thread.id)
   return next
 }
 

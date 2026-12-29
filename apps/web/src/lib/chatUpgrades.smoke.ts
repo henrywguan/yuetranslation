@@ -24,7 +24,7 @@ assert.ok(!h.canAutoTitleChatThread(h.renameChatThread(t2, 'Mine')))
 h.renameChatThreadByUser(t2, 'Mine')
 assert.ok(!h.canAutoTitleChatThread(t1))
 assert.equal(h.keepManualChatTitle(t3).title, 'Mine')
-h.resetManualChatTitle(t1.id)
+assert.equal(h.keepManualChatTitle(h.renameChatThreadByUser(t3, 'Later', false)).title, 'Later')
 assert.equal(h.keepManualChatTitle(t3).title, t3.title)
 
 // Wire extras

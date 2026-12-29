@@ -1771,9 +1771,7 @@ export function ChatPage() {
               busy={busy}
               onSelect={() => selectThread(t.id)}
               onDelete={() => removeThread(t.id)}
-              onRename={(title) =>
-                patchThread(busy ? renameChatThreadByUser(t, title) : renameChatThread(t, title))
-              }
+              onRename={(title) => patchThread(renameChatThreadByUser(t, title, busy))}
               onTogglePin={() => patchThread(setChatThreadPinned(t, !t.pinned))}
               onToggleArchive={() => patchThread(setChatThreadArchived(t, !t.archived))}
               onExportMd={() =>
