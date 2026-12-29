@@ -363,8 +363,17 @@ export function buildDeepseekChatSystem(ctx: DeepseekChatPromptContext = {}): st
     parts.push(readOnly ? SKILLS_HARNESS_READONLY : SKILLS_HARNESS)
   }
   if (!readOnly && ctx.agentBrowserEnabled) parts.push(SKILLS_AGENT_BROWSER)
-  if (chatMode === 'ask') parts.push(SKILLS_ASK)
-  if (chatMode === 'plan') parts.push(SKILLS_PLAN)
+  if (ctx.continueReply) {
+    if (chatMode === 'ask') parts.push('Ask mode is ON. Keep the answer read-only and explanatory.')
+    if (chatMode === 'plan') {
+      parts.push(
+        'Plan mode is ON. Finish the markdown plan (goals, steps, risks, files to touch) and end with a short "Ready to Build" note. Do not pretend workers already started.',
+      )
+    }
+  } else {
+    if (chatMode === 'ask') parts.push(SKILLS_ASK)
+    if (chatMode === 'plan') parts.push(SKILLS_PLAN)
+  }
   // Overseer/worker skills only in Agent — Plan/Ask must not spawn workers via prompt.
   if (!readOnly && ctx.inboxRole === 'overseer') parts.push(SKILLS_OVERSEER)
   if (!readOnly && ctx.inboxRole === 'worker') parts.push(SKILLS_WORKER)

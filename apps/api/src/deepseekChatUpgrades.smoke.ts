@@ -132,7 +132,13 @@ const run = async (messages: DeepseekChatMessage[], o: Partial<DeepseekChatHarne
 const hasTool = (b: Body, name: string) => b.tools.some((t) => t.type === name || t.function?.name === name)
 
 // Continue: prefix completion cannot carry tools.
-for (const chatMode of ['agent', 'ask'] as const) {
+for (const chatMode of ['agent', 'ask', 'plan'] as const) {
+  const normal = await run(
+    [...history(2), { role: 'user', content: 'continue' }],
+    { chatMode, harnessEnabled: true },
+  )
+  assert.ok(hasTool(normal.body, 'get_now'), `normal ${chatMode} turn keeps tools`)
+  assert.doesNotMatch(normal.body.messages[0]!.content, /No tools are available/)
   const c = await run(history(2), {
     continueReply: true,
     chatMode,
@@ -144,7 +150,7 @@ for (const chatMode of ['agent', 'ask'] as const) {
     prompt: { now, inboxRole: 'overseer' },
   })
   assert.equal(c.body.tools, undefined)
-  assert.doesNotMatch(c.body.messages[0]!.content, /get_chat_model|get_weather|workspace_/)
+  assert.doesNotMatch(c.body.messages[0]!.content, /get_chat_model|get_weather|workspace_|search tools/)
   assert.equal((c.body.messages.at(-1) as { prefix?: boolean }).prefix, true)
   assert.deepEqual(c.events, [{ kind: 'delta', text: 'Done.' }])
 }

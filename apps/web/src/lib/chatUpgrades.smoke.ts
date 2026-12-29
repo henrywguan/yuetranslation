@@ -52,7 +52,9 @@ assert.equal(live!.items[0]!.expired, false)
 assert.equal(buildImageGalleries([step], undefined, 1_000)[0]!.items[0]!.expired, true)
 // At a 30% success rate per try, over 98% of tiles should still load.
 assert.ok(0.7 ** GALLERY_LOAD_ATTEMPTS < 0.02)
-assert.ok(galleryRetryDelayMs(20, 1) <= 1000)
+assert.ok(galleryRetryDelayMs(0, 0) >= 200, 'retries are spaced out')
+assert.ok(galleryRetryDelayMs(5, 0.5) > galleryRetryDelayMs(1, 0.5))
+assert.ok(galleryRetryDelayMs(20, 1) <= 1200)
 assert.equal(
   buildImageGalleries([{ ...step, expiresAt: undefined }], 1, 8 * 86_400_000)[0]!.items[0]!.expired,
   true,

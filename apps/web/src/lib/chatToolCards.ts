@@ -91,7 +91,7 @@ function hostOf(url: string): string {
 export const GALLERY_LOAD_ATTEMPTS = 14
 
 export function galleryRetryDelayMs(attempt: number, jitter = Math.random()): number {
-  return Math.round(Math.min(400, 60 + 40 * attempt) * (0.75 + jitter / 2))
+  return Math.round(Math.min(1_000, 250 * 1.3 ** attempt) * (0.8 + jitter * 0.4))
 }
 
 /** Credited thumbnails for text image search. Results without a source page are dropped. */

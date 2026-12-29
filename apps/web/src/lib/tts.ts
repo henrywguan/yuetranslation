@@ -917,6 +917,11 @@ export async function speakText(
           playing = true
           const result = await playAzureBlob(clip, g)
           if (result === 'aborted' || g !== gen) return
+          // The next clip (or the fallback) would otherwise overwrite this URL.
+          if (url) {
+            URL.revokeObjectURL(url)
+            url = null
+          }
           if (result === 'played') continue
         }
         // Nothing played yet: use the standard voice below.
