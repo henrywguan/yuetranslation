@@ -116,7 +116,7 @@ const reminder = formatLatestReminder({
   locale: 'en-US',
   now: new Date('2026-11-14T18:00:00Z'),
 })
-assert.equal(reminder.role, 'latest_reminder')
+assert.equal(reminder?.role, 'latest_reminder')
 assert.match(reminder.content, /^2026-11-14,Saturday,Los Angeles,Web,English$/)
 
 const yueReminder = formatLatestReminder({
@@ -125,7 +125,7 @@ const yueReminder = formatLatestReminder({
   primaryLang: 'yue',
   now: new Date('2026-11-14T18:00:00Z'),
 })
-assert.match(yueReminder.content, /,Web,Cantonese$/)
+assert.equal(yueReminder?.content, '2026-11-14,星期六,Los Angeles,Web,中文香港')
 
 assert.equal(typeof deepseekChatModel(), 'string')
 assert.ok(deepseekChatModel().length > 0)
@@ -322,7 +322,7 @@ assert.match(harnessSrc, /looksLikeDeferredToolUse/, 'Harness detects I\'ll-chec
 assert.match(harnessSrc, /DEFERRED_TOOL_NUDGE_READONLY/, 'Ask/Plan get read-only deferred-tool nudge')
 assert.match(
   harnessSrc,
-  /pluginTools\s*=\s*\n?\s*chatMode === 'ask' \|\| chatMode === 'plan'\s*\n?\s*\?\s*\[\]\s*\n?\s*:\s*await buildPluginTools/,
+  /pluginTools\s*=\s*\n?\s*continueReply \|\| chatMode === 'ask' \|\| chatMode === 'plan'\s*\n?\s*\?\s*\[\]\s*\n?\s*:\s*await buildPluginTools/,
   'Ask/Plan skip MCP plugin tool build before first token',
 )
 assert.match(

@@ -583,6 +583,11 @@ html[data-theme='light'] .inbox-portaled-menu.is-portaled {
   color: var(--ds-text);
 }
 
+.inbox-settings-voice-note {
+  font: 500 0.65rem/1.35 'Noto Sans', system-ui, sans-serif;
+  color: var(--ds-text-3, #7a879c);
+}
+
 .inbox-settings-celebrate-hint {
   font: 500 0.65rem/1.3 'Noto Sans', system-ui, sans-serif;
   color: var(--ds-text-3, #7a879c);

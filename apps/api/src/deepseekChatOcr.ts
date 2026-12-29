@@ -24,13 +24,33 @@ function toolsBase(openaiBaseUrl = env.openaiBaseUrl): string {
   return `${withoutV1 || 'https://api.deepseek.com'}/v1/tools`
 }
 
+/**
+ * Drop layout markup from recognized pages:
+ * `<｜ref｜>title<｜/ref｜><｜box｜>[[50,43,252,94]]<｜/box｜> text` → `text`.
+ */
+export function stripOcrLayoutMarkers(raw: string): string {
+  if (!/<｜\/?(?:ref|box|det)｜>/.test(raw)) return raw.trim()
+  return raw
+    // The ref holds a region type ("text", "title"); the box holds coordinates.
+    .replace(/[ \t]*<｜ref｜>[^\n]*?<｜\/ref｜>[ \t]*(?:<｜(?:box|det)｜>[\s\S]*?<｜\/(?:box|det)｜>)?[ \t]*/g, ' ')
+    .replace(/[ \t]*<｜(?:box|det)｜>[\s\S]*?<｜\/(?:box|det)｜>[ \t]*/g, ' ')
+    // Output cut at the length limit can end inside a marker.
+    .replace(/<｜(?:ref|box|det)｜>[\s\S]*$/, '')
+    .replace(/<｜\/?[a-z_]+｜>/g, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .join('\n')
+    .replace(/\n{2,}/g, '\n\n')
+    .trim()
+}
+
 /** Join OCR pages into a chat-friendly plain text block. */
 export function formatOcrPages(
   pages: Array<{ index?: number; text?: string; finish_reason?: string }>,
 ): string {
   const parts: string[] = []
   for (const page of pages) {
-    const text = String(page.text || '').trim()
+    const text = stripOcrLayoutMarkers(String(page.text || ''))
     if (!text) continue
     const n = Number.isFinite(page.index) ? Number(page.index) + 1 : parts.length + 1
     parts.push(`— Page ${n} —\n${text}`)
@@ -125,7 +145,7 @@ export async function postDeepseekChatOcr(req: AuthedRequest, res: Response) {
       text: combined.slice(0, 12_000),
       pages: pages.slice(0, 40).map((p) => ({
         index: Number(p.index) || 0,
-        text: String(p.text || '').slice(0, 8_000),
+        text: stripOcrLayoutMarkers(String(p.text || '')).slice(0, 8_000),
         finishReason: p.finish_reason,
       })),
     })

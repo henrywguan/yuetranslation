@@ -3,10 +3,11 @@ import {
   ThreadListPrimitive,
   useAuiState,
 } from '@assistant-ui/react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useDeferredValue, useMemo, useState } from 'react'
 import { openAuthScreen } from '../../../lib/auth'
 import { createChatSandbox } from '../../../lib/api'
 import { uploadProjectToCloud } from '../../../lib/chatCloudSync'
+import { searchChatThreads } from '../../../lib/chatHistory'
 import {
   buildAgentViews,
   countByFilter,
@@ -381,11 +382,21 @@ export function InboxShell({
 
   const counts = useMemo(() => countByFilter(views), [views])
 
+  // Defer the message scan so typing stays responsive on long histories.
+  const searchQuery = useDeferredValue(query).trim()
+  const messageHits = useMemo(
+    () =>
+      searchQuery
+        ? new Set(searchChatThreads(threads, searchQuery).map((t) => t.id))
+        : undefined,
+    [searchQuery, threads],
+  )
+
   /** Status/search filter across the whole Inbox — not scoped to the focused project. */
   const filtered = useMemo(() => {
     const base = filterAgentViews(views, filter, null)
-    return base.filter((v) => matchesSearch(v.title, query))
-  }, [filter, query, views])
+    return base.filter((v) => matchesSearch(v.title, searchQuery, v.threadId, messageHits))
+  }, [filter, messageHits, searchQuery, views])
 
   const projectChildren = useMemo(() => {
     const map = new Map<string, ThreadAgentView[]>()
@@ -395,7 +406,7 @@ export function InboxShell({
     return map
   }, [filtered, state.projects])
 
-  const filterActive = filter !== 'all' || Boolean(query.trim())
+  const filterActive = filter !== 'all' || Boolean(searchQuery)
 
   const visibleProjects = useMemo(() => {
     if (!filterActive) return state.projects
@@ -493,7 +504,7 @@ export function InboxShell({
         <input
           type="search"
           value={query}
-          placeholder="Search projects & chats"
+          placeholder="Search chats & messages"
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>

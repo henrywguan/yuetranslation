@@ -323,3 +323,45 @@ export function readChatWorkspaceScheduleOpen(fallback = false): boolean {
 export function writeChatWorkspaceScheduleOpen(on: boolean) {
   writeChatFlag(CHAT_WORKSPACE_SCHEDULE_OPEN_KEY, on)
 }
+
+/** Voice used to read chat replies aloud. Companion reactions keep their own audio. */
+export type ChatReadAloudVoice = 'standard' | 'stella' | 'tide'
+export const CHAT_READ_ALOUD_VOICE_KEY = 'yue-deepseek-chat-voice-v1'
+export const CHAT_READ_ALOUD_VOICES: readonly ChatReadAloudVoice[] = ['standard', 'stella', 'tide'] as const
+export const CHAT_READ_ALOUD_VOICE_LABEL: Record<ChatReadAloudVoice, { name: string; hint: string }> = {
+  standard: { name: 'Standard', hint: 'App voice for the speaker button. Auto-speak uses Stella.' },
+  stella: { name: 'Stella', hint: 'Female DeepSeek voice' },
+  tide: { name: 'Tide', hint: 'Male DeepSeek voice' },
+}
+
+const readAloudListeners = new Set<() => void>()
+
+export function readChatReadAloudVoice(): ChatReadAloudVoice {
+  try {
+    const v = localStorage.getItem(CHAT_READ_ALOUD_VOICE_KEY)
+    return v === 'stella' || v === 'tide' ? v : 'standard'
+  } catch {
+    return 'standard'
+  }
+}
+
+/** Streaming auto-speak always uses DeepSeek. */
+export function readChatAutoSpeakVoice(): 'stella' | 'tide' {
+  return readChatReadAloudVoice() === 'tide' ? 'tide' : 'stella'
+}
+
+export function writeChatReadAloudVoice(voice: ChatReadAloudVoice) {
+  try {
+    localStorage.setItem(CHAT_READ_ALOUD_VOICE_KEY, voice)
+  } catch {
+    /* ignore */
+  }
+  for (const fn of readAloudListeners) fn()
+}
+
+export function subscribeChatReadAloudVoice(fn: () => void) {
+  readAloudListeners.add(fn)
+  return () => {
+    readAloudListeners.delete(fn)
+  }
+}

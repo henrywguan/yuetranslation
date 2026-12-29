@@ -6,6 +6,7 @@ import { scrubMandarinToYue } from './scrub.js'
 import { uniqStrings } from './normalize.js'
 import type { PostProcessMeta, TranslateStage } from './types.js'
 import { env, llmChatExtras } from '../env.js'
+import { createRewriteCompletion } from '../translateBudget.js'
 
 export type HardenResult = {
   text: string
@@ -112,7 +113,7 @@ async function constrainedYueRewrite(client: OpenAI, draft: string, sourceEn?: s
     ? `English: ${sourceEn}\nDraft (may contain Mandarin): ${draft}`
     : `Draft (may contain Mandarin): ${draft}`
 
-  const completion = await client.chat.completions.create({
+  const completion = await createRewriteCompletion(client, draft, {
     model: env.openaiModel,
     temperature: 0.2,
     max_tokens: 240,

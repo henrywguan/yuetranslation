@@ -54,6 +54,12 @@ import { pushAssistantAlternate, canContinueAssistant } from '../../../lib/chatB
 import {
   API_CHAT_MESSAGES_MAX,
   apiMessagesFromThread,
+  CHAT_IMAGE_SEARCH_KIND,
+  apiHistoryOffsetFromThread,
+  canAutoTitleChatThread,
+  keepManualChatTitle,
+  renameChatThreadByUser,
+  resetManualChatTitle,
   appendChatMessage,
   deleteChatThread,
   emptyThread,
@@ -147,6 +153,7 @@ import {
   readChatComposerMode,
   readChatFlag,
   readChatPluginIds,
+  readChatAutoSpeakVoice,
   writeChatComposerMode,
   writeChatFlag,
   writeChatPluginIds,
@@ -779,10 +786,11 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
   }, [refreshPlugins, unlocked])
 
   const persist = useCallback((thread: ChatThread) => {
-    setThreads((prev) => upsertChatThread(thread, prev.filter((t) => t.id !== BOOT_THREAD.id)))
+    setThreads((prev) => upsertChatThread(keepManualChatTitle(thread), prev.filter((t) => t.id !== BOOT_THREAD.id)))
   }, [])
 
-  const paintThread = useCallback((thread: ChatThread) => {
+  const paintThread = useCallback((snapshot: ChatThread) => {
+    const thread = keepManualChatTitle(snapshot)
     setThreads((prev) => {
       const withoutBoot = prev.filter((t) => t.id !== BOOT_THREAD.id)
       const idx = withoutBoot.findIndex((t) => t.id === thread.id)
@@ -1256,6 +1264,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
     ) => {
       let thread = baseThread
       const runThreadId = thread.id
+      resetManualChatTitle(runThreadId)
       const continueFromId = opts?.continueFromId
       let assistantId: string
       let assembled = ''
@@ -1318,7 +1327,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       }
       const liveTts =
         canAutoSpeak && autoSpeak && activeIdRef.current === runThreadId
-          ? new StreamingDeepseekChatTts({ voiceId: 'stella' })
+          ? new StreamingDeepseekChatTts({ voiceId: readChatAutoSpeakVoice() })
           : null
       if (liveTts) streamTtsRef.current = liveTts
 
@@ -1421,7 +1430,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
           thread = sendThread
           persist(sendThread)
         }
-        const wireMessages = apiMessagesFromThread(sendThread).filter((m) => m.content.trim())
+        const wireMessages = apiMessagesFromThread(sendThread, { withTimestamps: true }).filter((m) => m.content.trim())
         const inboxState = inboxRef.current?.state
         const linkedAgent = inboxState ? agentForThread(inboxState, thread.id) : undefined
         const inboxRole =
@@ -1472,7 +1481,11 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
         const avatarTrait = readChatDeepAvatarTrait()
         const avatarNotes = readChatDeepAvatarNotes()
         let avatarReacted = false
+        const proTurn = composerModeRef.current === 'agent' && proOnRef.current
+        let wantTitle = !continueFromId && !inboxRole && !proTurn && canAutoTitleChatThread(thread)
         await streamDeepseekChat(wireMessages, {
+          generateTitle: wantTitle,
+          historyOffset: apiHistoryOffsetFromThread(sendThread),
           thinking: autoOnRef.current ? 'auto' : deepThink,
           search: autoOnRef.current ? 'auto' : searchOn,
           harness: harnessOnRef.current,
@@ -1572,6 +1585,8 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
             schedulePaint()
           },
           onTitle: (title) => {
+            if (!wantTitle || !canAutoTitleChatThread(baseThread)) return
+            wantTitle = false
             thread = renameChatThread(thread, title)
             schedulePaint()
           },
@@ -1650,9 +1665,11 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
             setThreadError(CLOSE_STALL_ERROR)
           } else {
             // call_started search_steps alone are not evidence — need source URLs.
-            const hadSearchChrome = Boolean(sources?.length)
+            const hadSearchChrome =
+              Boolean(sources?.length) || searchSteps.some((s) => s.kind === CHAT_IMAGE_SEARCH_KIND)
             if (
               searchOn &&
+              !proTurn &&
               !hadSearchChrome &&
               looksLikeDeferredSearchTurn(assembled, reasoning)
             ) {
@@ -2575,7 +2592,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       onRename: async (threadId: string, newTitle: string) => {
         const cur = threadsRef.current.find((t) => t.id === threadId)
         if (!cur) return
-        persist(renameChatThread(cur, newTitle))
+        persist(renameChatThreadByUser(cur, newTitle, busyThreadIdsRef.current.has(threadId)))
       },
       onArchive: async (threadId: string) => {
         archiveThread(threadId, true)

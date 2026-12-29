@@ -11,6 +11,57 @@ import type { GuestRequest } from './guest.js'
 
 const MAX_BYTES = 6_000_000
 
+type ChatFilePurpose = 'text_recognition' | 'rich_layout_recognition' | 'user_data'
+
+// Keep in sync with apps/web/src/lib/chatFileTypes.ts.
+/** Files DeepSeek takes as-is through `user_data` (no billable parsing). */
+const CHAT_USER_DATA_EXTS = [
+  'txt', 'text', 'md', 'markdown', 'mdx', 'rst', 'adoc', 'org', 'log', 'csv',
+  'tsv', 'json', 'jsonl', 'ndjson', 'json5', 'jsonld', 'geojson', 'ipynb', 'xml', 'yaml',
+  'yml', 'toml', 'ini', 'cfg', 'conf', 'properties', 'env', 'srt', 'vtt', 'html',
+  'htm', 'css', 'scss', 'sass', 'less', 'js', 'mjs', 'cjs', 'jsx', 'ts',
+  'mts', 'cts', 'tsx', 'vue', 'svelte', 'astro', 'py', 'pyi', 'rb', 'php',
+  'java', 'kt', 'kts', 'scala', 'groovy', 'go', 'rs', 'c', 'h', 'cc',
+  'cpp', 'cxx', 'hpp', 'hh', 'cs', 'fs', 'swift', 'm', 'mm', 'dart',
+  'lua', 'pl', 'pm', 'r', 'jl', 'ex', 'exs', 'erl', 'hs', 'clj',
+  'elm', 'ml', 'zig', 'nim', 'sh', 'bash', 'zsh', 'fish', 'bat', 'cmd',
+  'ps1', 'sql', 'graphql', 'gql', 'proto', 'tf', 'hcl', 'cmake', 'gradle', 'mk',
+  'tex', 'bib', 'diff', 'patch', 'svg', 'xlsx', 'xls', 'epub', 'mobi',
+]
+const USER_DATA_EXTS = new Set(CHAT_USER_DATA_EXTS)
+const PARSED_EXTS = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx'])
+const PARSED_MIME =
+  /^application\/(pdf|msword|rtf|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.(wordprocessingml|presentationml))/i
+
+function fileExt(filename: string): string {
+  const dot = filename.lastIndexOf('.')
+  return dot >= 0 ? filename.slice(dot + 1).toLowerCase() : ''
+}
+
+/** Text, code, spreadsheets and ebooks fail layout parsing, so route them server-side. */
+export function resolveServerChatFilePurpose(
+  filename: string,
+  mime: string | undefined,
+  requested: ChatFilePurpose,
+): ChatFilePurpose {
+  const ext = fileExt(filename)
+  const type = (mime || '').toLowerCase()
+  if (PARSED_EXTS.has(ext)) return requested === 'user_data' ? 'text_recognition' : requested
+  if (USER_DATA_EXTS.has(ext)) return 'user_data'
+  if (/^image\/(png|jpe?g|gif|webp)$/.test(type)) return 'user_data'
+  if (PARSED_MIME.test(type)) return requested === 'user_data' ? 'text_recognition' : requested
+  if (
+    type.startsWith('text/') ||
+    /^application\/(json|ld\+json|xml|x-yaml|yaml|x-sh|javascript|x-javascript|sql|toml|epub\+zip|x-mobipocket-ebook|vnd\.ms-excel)/.test(
+      type,
+    ) ||
+    type.includes('spreadsheetml')
+  ) {
+    return 'user_data'
+  }
+  return requested
+}
+
 const BodySchema = z.object({
   filename: z.string().trim().min(1).max(200),
   mime: z.string().trim().max(120).optional(),
@@ -63,22 +114,37 @@ export async function postDeepseekChatFile(req: AuthedRequest, res: Response) {
     return
   }
 
-  const form = new FormData()
-  form.append('purpose', parsed.data.purpose)
   const blob = new Blob([new Uint8Array(bytes)], {
     type: parsed.data.mime || 'application/octet-stream',
   })
-  form.append('file', blob, parsed.data.filename)
-
   const url = `${filesApiBase()}/files`
-  try {
-    const resUp = await fetch(url, {
+  const upload = (purpose: ChatFilePurpose) => {
+    const form = new FormData()
+    // DeepSeek requires purpose before the file part.
+    form.append('purpose', purpose)
+    form.append('file', blob, parsed.data.filename)
+    return fetch(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.openaiApiKey}`,
       },
       body: form,
     })
+  }
+  let purpose = resolveServerChatFilePurpose(parsed.data.filename, parsed.data.mime, parsed.data.purpose)
+  try {
+    let resUp = await upload(purpose)
+    // Uncommon source or config formats the parser rejects may still be plain text.
+    if (
+      resUp.status === 400 &&
+      purpose !== 'user_data' &&
+      !PARSED_EXTS.has(fileExt(parsed.data.filename)) &&
+      !PARSED_MIME.test(parsed.data.mime || '') &&
+      !bytes.subarray(0, 8_192).includes(0)
+    ) {
+      purpose = 'user_data'
+      resUp = await upload(purpose)
+    }
     const text = await resUp.text()
     if (!resUp.ok) {
       console.warn('[deepseek-chat] files upload failed', resUp.status, text.slice(0, 300))
@@ -101,6 +167,7 @@ export async function postDeepseekChatFile(req: AuthedRequest, res: Response) {
       ok: true,
       fileId,
       filename: data.filename || parsed.data.filename,
+      purpose,
     })
   } catch (err) {
     console.warn('[deepseek-chat] files upload error', err instanceof Error ? err.message : err)

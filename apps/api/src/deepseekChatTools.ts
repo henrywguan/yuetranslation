@@ -1,6 +1,7 @@
 /**
  * Server-side tools for DeepSeek Chat Completions (no MCP).
- * Keep executors offline / free APIs — Open-Meteo weather, no DeepSeek billing inside tools.
+ * Keep executors offline / free APIs — Open-Meteo weather. The one billed exception is
+ * the capped `search_images` tool (deepseekChatImageSearch.ts).
  */
 import dns from 'node:dns/promises'
 import { dictionaryTranslate } from './canto/dictionary.js'
@@ -8,6 +9,11 @@ import { env } from './env.js'
 import { resolveTimeZone, type DeepseekChatPromptContext } from './deepseekChatPrompt.js'
 import { randomUUID } from 'node:crypto'
 import { generateChatImage } from './deepseekChatImage.js'
+import {
+  IMAGE_SEARCH_TOOL_NAME,
+  runImageSearch,
+  type ImageSearchTurn,
+} from './deepseekChatImageSearch.js'
 import {
   executeAgentBrowserTool,
   isBlockedBrowserAddress,
@@ -50,6 +56,8 @@ export type ChatToolContext = DeepseekChatPromptContext & {
   signal?: AbortSignal
   /** Optional sink so the harness can emit SSE image events. */
   onImage?: (image: { url: string; prompt: string; id: string }) => void
+  /** Turn-scoped picture search budget. Present only when the tool was declared. */
+  imageSearch?: ImageSearchTurn
   /** Companion avatar play / react — client paints GIF + optional fullscreen. */
   onAvatar?: (event: { action: 'list' | 'play' | 'react'; mood?: string }) => void
   /** Per-user BYOK secrets for image + MCP presets. */
@@ -403,6 +411,23 @@ export function chatModelIdentityPayload(modelId: string): {
     model,
     surface: '#/chat',
   }
+}
+
+/** Declared only on turns where picture search is allowed. */
+export const DEEPSEEK_CHAT_IMAGE_SEARCH_TOOL: OpenAiTool = {
+  type: 'function',
+  function: {
+    name: IMAGE_SEARCH_TOOL_NAME,
+    description:
+      'Find existing photos on the web for a short phrase and show the user a thumbnail gallery. Use only when the user asks to see real pictures. Max 2 calls per turn. Does not generate new images.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Short search phrase, e.g. "pineapple bun with butter"' },
+      },
+      required: ['query'],
+    },
+  },
 }
 
 export const DEEPSEEK_CHAT_TOOLS: OpenAiTool[] = [
@@ -862,7 +887,7 @@ export function deepseekChatToolTimeoutMs(name: string): number {
   if (n.startsWith('agent_browser_')) return 60_000
   if (n.startsWith('mcp__')) return 60_000
   if (n === 'sandbox_exec' || n === 'github_open_pr') return 120_000
-  if (n === 'fetch_url') return 20_000
+  if (n === 'fetch_url' || n === IMAGE_SEARCH_TOOL_NAME) return 20_000
   return 45_000
 }
 
@@ -1307,6 +1332,8 @@ export async function executeDeepseekChatTool(
           access: 'Signed-in Free+ from Account Hub (Beta) or open #/learn directly.',
           note: 'Jyutping voyage paced to Open Cantonese Pronunciation Guide.',
         })
+      case IMAGE_SEARCH_TOOL_NAME:
+        return await runImageSearch(args?.query, ctx.imageSearch, { signal: ctx.signal })
       case 'generate_image': {
         const prompt = String(args.prompt || '').trim()
         const sizeRaw = String(args.size || '1024x1024')

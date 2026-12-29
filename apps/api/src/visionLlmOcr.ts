@@ -1,10 +1,10 @@
 /**
  * Multimodal LLM OCR fallback for decorative / foil / calligraphy text
  * that Azure Read misses. Requires a vision-capable model
- * (OPENAI_VISION_MODEL, e.g. gpt-4o-mini) — DeepSeek chat models do not accept images.
+ * (OPENAI_VISION_MODEL, e.g. deepseek-flash or gpt-4o-mini).
  */
 import OpenAI from 'openai'
-import { env, visionLlmConfigured } from './env.js'
+import { env, isDeepSeekApiHost, visionLlmConfigured } from './env.js'
 import type { OcrRegion } from './azureVision.js'
 import { detectScript } from './azureVision.js'
 
@@ -16,6 +16,16 @@ function visionClient(): OpenAI | null {
     apiKey: env.openaiVisionApiKey,
     ...(env.openaiVisionBaseUrl ? { baseURL: env.openaiVisionBaseUrl } : {}),
   })
+}
+
+/**
+ * DeepSeek thinks by default, and reasoning tokens share this call's max_tokens.
+ * Judged from the vision host only — translate may run on a different provider.
+ */
+export function visionChatExtras(
+  baseUrl: string = env.openaiVisionBaseUrl,
+): Record<string, unknown> {
+  return isDeepSeekApiHost(baseUrl) ? { thinking: { type: 'disabled' } } : {}
 }
 
 function clamp01(n: number) {
@@ -150,7 +160,7 @@ export async function ocrImageWithVisionLlm(imageBase64: string): Promise<{
           ],
         },
       ],
-      // Don't pass DeepSeek-chat thinking extras to vision models.
+      ...visionChatExtras(),
     })
 
     const raw = completion.choices[0]?.message?.content?.trim() || ''

@@ -193,7 +193,7 @@ type State = {
   /** Set primary language and apply it to Solo / Conversation defaults. */
   setPrimaryLanguage: (lang: PrimaryLang) => void
   /** Play (or stop) TTS for a line — does not require auto-speak. */
-  speakManual: (text: string, lang: Lang) => Promise<void>
+  speakManual: (text: string, lang: Lang, clips?: import('./tts').TtsClipLoaders) => Promise<void>
   loadBootstrap: () => Promise<void>
   /** Press/tap start: mic + STT (no translate yet). Optional side locks Conversation pane language. */
   startHold: (side?: Lang) => Promise<void>
@@ -559,6 +559,7 @@ async function runSpeak(
   text: string,
   lang: Lang,
   rethrow = false,
+  clips?: import('./tts').TtsClipLoaders,
 ) {
   // Don't layer auto-speak onto a tap the user already started (e.g. during translate).
   if (micTurnIsLive(get)) return
@@ -566,7 +567,7 @@ async function runSpeak(
   get().session?.setPlaybackActive(true)
   set({ status: 'speaking', speakingText: text })
   try {
-    await speakText(text, lang)
+    await speakText(text, lang, null, clips ? { clips } : undefined)
   } catch (err) {
     // Auto-speak stays quiet; manual speak surfaces the error to the banner.
     if (rethrow) throw err
@@ -1036,7 +1037,7 @@ export const useYueStore = create<State>((set, get) => {
       })
   },
 
-  speakManual: async (text, lang) => {
+  speakManual: async (text, lang, clips) => {
     const trimmed = text.trim()
     if (!trimmed) return
     if (!supportsTts(lang)) {
@@ -1068,7 +1069,7 @@ export const useYueStore = create<State>((set, get) => {
     unlockTtsPlayback()
     set({ error: null })
     try {
-      await runSpeak(get, set, trimmed, lang, true)
+      await runSpeak(get, set, trimmed, lang, true, clips)
     } catch (err) {
       set({ error: humanizeThrownError(err) })
     }

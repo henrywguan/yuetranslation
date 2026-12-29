@@ -19,6 +19,7 @@ import {
 } from './supabase.js'
 import { notifyUserUpgrade, sendBugReportNotify, notifyStatus } from './notify.js'
 import { getIncidentBanner, setIncidentBanner } from './appSettings.js'
+import { fetchDeepSeekBalance } from './deepseekBalance.js'
 import { backfillResendAudience } from './resendAudience.js'
 import { syncOwnerPlanForUser } from './household.js'
 import {
@@ -760,6 +761,13 @@ export async function adminBugReportAiAnswer(req: AuthedRequest, res: Response) 
     const msg = e instanceof Error ? e.message : 'AI answer failed'
     res.status(msg === 'Report not found' ? 404 : 500).json({ message: msg })
   }
+}
+
+export async function adminGetDeepSeekBalance(req: AuthedRequest, res: Response) {
+  const auth = await requireAdmin(req, res)
+  if (!auth) return
+  res.setHeader('Cache-Control', 'no-store')
+  res.json(await fetchDeepSeekBalance())
 }
 
 const IncidentBannerBody = z.object({

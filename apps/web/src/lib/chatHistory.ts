@@ -35,7 +35,12 @@ export type ChatSearchStep = {
   siteIcon?: string
   publishedAt?: string
   images?: ChatSearchImage[]
+  /** Epoch ms when temporary thumbnails expire. */
+  expiresAt?: number
 }
+
+/** Gallery produced by the text `search_images` tool. */
+export const CHAT_IMAGE_SEARCH_KIND = 'text_image_search'
 
 /** Display metadata for an attached file (ids still drive the API). */
 export type ChatFileMeta = {
@@ -221,6 +226,9 @@ function normalizeSearchSteps(raw: unknown): ChatSearchStep[] | undefined {
         typeof row.siteIcon === 'string' && /^https:\/\//i.test(row.siteIcon) ? row.siteIcon : undefined,
       publishedAt: typeof row.publishedAt === 'string' ? row.publishedAt : undefined,
       ...(images ? { images } : null),
+      ...(typeof row.expiresAt === 'number' && Number.isFinite(row.expiresAt)
+        ? { expiresAt: row.expiresAt }
+        : null),
     })
   }
   return out.length ? out.slice(-24) : undefined
@@ -594,6 +602,38 @@ export function renameChatThread(thread: ChatThread, title: string): ChatThread 
   return { ...thread, title: next, updatedAt: Date.now() }
 }
 
+/** Manual renames from this session, so an in-flight stream snapshot can't undo them. */
+const manualTitles = new Map<string, string>()
+
+export function renameChatThreadByUser(thread: ChatThread, title: string, streaming = true): ChatThread {
+  const next = renameChatThread(thread, title)
+  if (next === thread) return next
+  if (streaming) manualTitles.set(thread.id, next.title)
+  else manualTitles.delete(thread.id)
+  return next
+}
+
+/** A new run starts from the stored title, so drop any earlier override. */
+export function resetManualChatTitle(threadId: string) {
+  manualTitles.delete(threadId)
+}
+
+/** Reapply a rename the user made while this snapshot's stream was running. */
+export function keepManualChatTitle(thread: ChatThread): ChatThread {
+  const manual = manualTitles.get(thread.id)
+  return manual && manual !== thread.title ? { ...thread, title: manual } : thread
+}
+
+/** True on the first exchange while the thread still carries its placeholder title. */
+export function canAutoTitleChatThread(thread: ChatThread): boolean {
+  if (manualTitles.has(thread.id)) return false
+  if (thread.archived) return false
+  const filled = thread.messages.filter((m) => m.content.trim() || m.alternates?.length)
+  const first = thread.messages[0]
+  if (filled.length !== 1 || first?.role !== 'user') return false
+  return thread.title === 'New chat' || thread.title === titleFromContent(first.content)
+}
+
 export function setChatThreadPinned(thread: ChatThread, pinned: boolean): ChatThread {
   return { ...thread, pinned: Boolean(pinned), updatedAt: Date.now() }
 }
@@ -684,13 +724,28 @@ export function searchChatThreads(threads: ChatThread[], query: string): ChatThr
   )
 }
 
+type ApiChatMessage = {
+  role: ChatRole
+  content: string
+  reasoning?: string
+  fileIds?: string[]
+  createdAt?: number
+}
+
+/** Wire-ready messages dropped ahead of the ones `apiMessagesFromThread` sends. */
+export function apiHistoryOffsetFromThread(thread: ChatThread): number {
+  const total = thread.messages.filter((m) => m.content.trim()).length
+  return Math.max(0, total - API_CHAT_MESSAGES_MAX)
+}
+
 /**
  * Build the POST /api/chat messages array: drop empties, truncate to the
  * shared content cap, keep the newest wire-max turns so Zod cannot 400.
  */
 export function apiMessagesFromThread(
   thread: ChatThread,
-): { role: ChatRole; content: string; reasoning?: string; fileIds?: string[] }[] {
+  opts?: { withTimestamps?: boolean },
+): ApiChatMessage[] {
   return thread.messages
     .map((m) => {
       const content = m.content.trim().slice(0, MAX_CONTENT_CHARS)
@@ -709,11 +764,11 @@ export function apiMessagesFromThread(
         content,
         ...(reasoning ? { reasoning } : null),
         ...(fileIds?.length ? { fileIds } : null),
+        ...(opts?.withTimestamps && m.role === 'user' && Number.isFinite(m.createdAt) && m.createdAt > 0
+          ? { createdAt: m.createdAt }
+          : null),
       }
     })
-    .filter(
-      (m): m is { role: ChatRole; content: string; reasoning?: string; fileIds?: string[] } =>
-        Boolean(m),
-    )
+    .filter((m): m is ApiChatMessage => Boolean(m))
     .slice(-API_CHAT_MESSAGES_MAX)
 }

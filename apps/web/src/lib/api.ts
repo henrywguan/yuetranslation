@@ -8,6 +8,7 @@ import type {
 import type { PrimaryLang } from './primaryLanguagePref'
 import { getAccessToken } from './auth'
 import { chatGateHeaders } from './chatGateSession'
+import { isChatUserDataFile } from './chatFileTypes'
 import { captureDiagnostic } from './diagnostics'
 import { guestDeviceHeaders } from './guestDevice'
 import { messageFromApiBody } from './apiError'
@@ -826,6 +827,7 @@ export type DeepseekChatApiMessage = {
   content: string
   reasoning?: string
   fileIds?: string[]
+  createdAt?: number
 }
 
 export type DeepseekChatSource = {
@@ -855,6 +857,7 @@ export type DeepseekChatSearchStep = {
   siteIcon?: string
   publishedAt?: string
   images?: DeepseekChatSearchImage[]
+  expiresAt?: number
 }
 
 export type DeepseekChatImageEvent = {
@@ -899,6 +902,10 @@ export type DeepseekChatStreamHandlers = {
   chatMode?: 'agent' | 'ask' | 'plan'
   /** Opt-in Pro for hardest Agent turns. Default Flash. */
   chatModel?: 'flash' | 'pro'
+  /** Ask for a generated conversation title (first exchange only). */
+  generateTitle?: boolean
+  /** Messages dropped before the first one in this payload. */
+  historyOffset?: number
   /** Thread workspace snapshot when harness is on. */
   workspace?: {
     files: Array<{ id?: string; path: string; mime?: string; text?: string; updatedAt?: number }>
@@ -972,6 +979,9 @@ function sanitizeDeepseekChatMessages(
         content,
         ...(reasoning ? { reasoning } : null),
         ...(fileIds?.length ? { fileIds } : null),
+        ...(m.role === 'user' && Number.isFinite(m.createdAt) && m.createdAt! > 0
+          ? { createdAt: m.createdAt }
+          : null),
       }
     })
     .filter((m): m is DeepseekChatApiMessage => Boolean(m))
@@ -991,6 +1001,7 @@ export function resolveChatFilePurpose(
   const name = file.name || ''
   const mime = file.type || ''
   if (/^image\//i.test(mime) || /\.(png|jpe?g|gif|webp)$/i.test(name)) return 'user_data'
+  if (isChatUserDataFile(name, mime)) return 'user_data'
   if (preferRichLayout) return 'rich_layout_recognition'
   return 'text_recognition'
 }
@@ -1091,9 +1102,17 @@ export async function uploadDeepseekChatFile(
     }),
   })
   if (!res.ok) await throwApiError(res, 'File upload failed')
-  const data = (await res.json()) as { fileId?: string; filename?: string }
+  const data = (await res.json()) as {
+    fileId?: string
+    filename?: string
+    purpose?: DeepseekChatFilePurpose
+  }
   if (!data.fileId) throw new Error('File upload missing id')
-  return { fileId: data.fileId, filename: data.filename || file.name, purpose }
+  return {
+    fileId: data.fileId,
+    filename: data.filename || file.name,
+    purpose: data.purpose || purpose,
+  }
 }
 
 /** Stream DeepSeek Chat tokens (Family/Business). */
@@ -1151,6 +1170,8 @@ export async function streamDeepseekChat(
             ? { chatMode: 'agent' }
             : null),
         ...(handlers.chatModel === 'pro' ? { chatModel: 'pro' } : null),
+        ...(handlers.generateTitle === false ? { generateTitle: false } : null),
+        ...(handlers.historyOffset ? { historyOffset: handlers.historyOffset } : null),
         ...(handlers.harness === true && handlers.workspace?.files?.length
           ? { workspace: handlers.workspace }
           : null),

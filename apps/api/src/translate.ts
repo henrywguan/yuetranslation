@@ -2,6 +2,11 @@ import { z } from 'zod'
 import { env, llmChatExtras } from './env.js'
 import { openaiClient } from './openaiClient.js'
 import {
+  createTranslateCompletion,
+  looksLikeJsonPayload,
+  recoverTranslatePayload,
+} from './translateBudget.js'
+import {
   dictionaryTranslate,
   hardenYueOutput,
   lexiconTranslate,
@@ -336,7 +341,7 @@ async function translateMandarin(opts: {
           '- If there is truly no useful variation, return "alternatives": [].',
           '- No markdown, no explanation.',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -364,7 +369,7 @@ async function translateMandarin(opts: {
       '- definition should help a Mandarin learner: brief 普通话, not a dictionary dump.',
       '- No markdown, no explanation.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -402,7 +407,7 @@ async function translateMandarin(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.2,
       max_tokens: 400,
@@ -617,7 +622,7 @@ async function translateShanghainese(opts: {
       '- sandhiHint should stay short (under ~40 chars); empty if unsure.',
       '- No markdown, no explanation.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 450,
@@ -659,7 +664,7 @@ async function translateShanghainese(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English>", "..."],"definition":"<short Chinese gloss of the English>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -691,7 +696,7 @@ async function translateShanghainese(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.2,
       max_tokens: 400,
@@ -911,7 +916,7 @@ async function translateSichuanese(opts: {
       '- alternativeRomanizations[i] must match alternatives[i]; use empty string if unsure for that alt.',
       '- No markdown, no explanation.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 450,
@@ -949,7 +954,7 @@ async function translateSichuanese(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English>", "..."],"definition":"<short Chinese gloss of the English>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -981,7 +986,7 @@ async function translateSichuanese(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.2,
       max_tokens: 400,
@@ -1180,7 +1185,7 @@ async function translateTagalog(opts: {
             '{"primary":"<best colloquial Tagalog>","alternatives":["<other natural variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants (including a more Taglish option when natural). No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -1204,7 +1209,7 @@ async function translateTagalog(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Tagalog gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. definition: brief colloquial Tagalog for a learner. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -1247,7 +1252,7 @@ async function translateTagalog(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toTl && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,
@@ -1427,7 +1432,7 @@ async function rewriteWrittenCantonese(opts: {
       : '{"translation":"<written Chinese>","definition":"<short English gloss>"}',
   ].join('\n')
 
-  const completion = await client.chat.completions.create({
+  const completion = await createTranslateCompletion(client, text, {
     model: env.openaiModel,
     temperature: 0.2,
     max_tokens: 400,
@@ -1502,7 +1507,7 @@ async function rewriteMexicanSpanishFormal(opts: {
       : '{"translation":"<formal Mexican Spanish>","definition":"<short English gloss>"}',
   ].join('\n')
 
-  const completion = await client.chat.completions.create({
+  const completion = await createTranslateCompletion(client, text, {
     model: env.openaiModel,
     temperature: 0.25,
     max_tokens: 400,
@@ -1641,7 +1646,7 @@ async function translateMexicanSpanish(opts: {
             '{"primary":"<best colloquial Mexican Spanish>","alternatives":["<other natural Mexican variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants. No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -1665,7 +1670,7 @@ async function translateMexicanSpanish(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Mexican Spanish gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -1706,7 +1711,7 @@ async function translateMexicanSpanish(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toEs && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,
@@ -1889,7 +1894,7 @@ async function rewritePeninsularSpanishFormal(opts: {
       : '{"translation":"<formal Peninsular Spanish>","definition":"<short English gloss>"}',
   ].join('\n')
 
-  const completion = await client.chat.completions.create({
+  const completion = await createTranslateCompletion(client, text, {
     model: env.openaiModel,
     temperature: 0.25,
     max_tokens: 400,
@@ -2029,7 +2034,7 @@ async function translatePeninsularSpanish(opts: {
             '{"primary":"<best colloquial Peninsular Spanish>","alternatives":["<other natural Peninsular variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants. No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -2053,7 +2058,7 @@ async function translatePeninsularSpanish(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Peninsular Spanish gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -2094,7 +2099,7 @@ async function translatePeninsularSpanish(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toEses && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,
@@ -2293,7 +2298,7 @@ async function translateVietnamese(opts: {
             '{"primary":"<best colloquial Vietnamese>","alternatives":["<other natural variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants. No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -2317,7 +2322,7 @@ async function translateVietnamese(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Vietnamese gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -2358,7 +2363,7 @@ async function translateVietnamese(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toVi && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,
@@ -2514,7 +2519,7 @@ async function translateThai(opts: {
             '{"primary":"<best colloquial Thai>","alternatives":["<other natural variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants. No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -2538,7 +2543,7 @@ async function translateThai(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Thai gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -2577,7 +2582,7 @@ async function translateThai(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toTh && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,
@@ -2734,7 +2739,7 @@ async function translateLao(opts: {
             '{"primary":"<best colloquial Lao>","alternatives":["<other natural variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants. No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -2758,7 +2763,7 @@ async function translateLao(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Lao gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -2797,7 +2802,7 @@ async function translateLao(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toLo && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,
@@ -2949,7 +2954,7 @@ async function translateKorean(opts: {
             '{"primary":"<best colloquial Korean>","alternatives":["<other natural variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants. No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -2973,7 +2978,7 @@ async function translateKorean(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Korean gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -3012,7 +3017,7 @@ async function translateKorean(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toKo && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,
@@ -3166,7 +3171,7 @@ async function translateJapanese(opts: {
             '{"primary":"<best colloquial Japanese>","alternatives":["<other natural variant>", "..."],"definition":"<short English gloss>"}',
             'Prefer 2–3 natural spoken variants. No markdown.',
           ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: register === 'formal' ? 0.3 : 0.4,
       max_tokens: 400,
@@ -3190,7 +3195,7 @@ async function translateJapanese(opts: {
       '{"primary":"<best English>","alternatives":["<other natural English phrasing>", "..."],"definition":"<short Japanese gloss of what the English means>"}',
       'Prefer 2–3 natural English variants. No markdown.',
     ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -3231,7 +3236,7 @@ async function translateJapanese(opts: {
           'Return ONLY valid JSON:',
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: toJa && register === 'formal' ? 0.2 : 0.25,
       max_tokens: 400,
@@ -4579,7 +4584,7 @@ export async function translate(input: unknown) {
       '- No markdown, no explanation.',
     ].join('\n')
 
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -4610,7 +4615,7 @@ export async function translate(input: unknown) {
       '- No markdown, no explanation.',
     ].join('\n')
 
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.35,
       max_tokens: 400,
@@ -4648,7 +4653,7 @@ export async function translate(input: unknown) {
           '{"translation":"<English>","definition":"<optional short sense note, or empty string>"}',
         ].join('\n')
 
-    const completion = await client.chat.completions.create({
+    const completion = await createTranslateCompletion(client, text, {
       model: env.openaiModel,
       temperature: 0.2,
       max_tokens: 400,
@@ -4723,7 +4728,7 @@ export async function translate(input: unknown) {
     // One retry for short phrases (menus / labels) where the model often echoes Han.
     if (client && text.trim().length <= 40) {
       try {
-        const retry = await client.chat.completions.create({
+        const retry = await createTranslateCompletion(client, text, {
           model: env.openaiModel,
           temperature: 0.1,
           max_tokens: 200,
@@ -4813,8 +4818,14 @@ function parsePayload(
 ): { text: string; definition: string } {
   const cleaned = stripJsonFence(raw)
   try {
-    const parsed = JSON.parse(cleaned) as { translation?: unknown; definition?: unknown; text?: unknown }
-    const textCandidate = asTrimmedString(parsed.translation) || asTrimmedString(parsed.text)
+    const parsed = JSON.parse(cleaned) as {
+      translation?: unknown
+      definition?: unknown
+      text?: unknown
+      primary?: unknown
+    }
+    const textCandidate =
+      asTrimmedString(parsed.translation) || asTrimmedString(parsed.text) || asTrimmedString(parsed.primary)
     const text =
       textCandidate && (!requireHan || hasHan(textCandidate))
         ? textCandidate
@@ -4826,6 +4837,10 @@ function parsePayload(
       definition: asTrimmedString(parsed.definition) || fallbackDefinition,
     }
   } catch {
+    if (looksLikeJsonPayload(cleaned)) {
+      const salvaged = recoverTranslatePayload(cleaned)
+      return parsePayload(salvaged ? JSON.stringify(salvaged) : '', fallbackText, fallbackDefinition, requireHan)
+    }
     const text =
       cleaned && (!requireHan || hasHan(cleaned)) ? cleaned : requireHan ? '' : fallbackText
     return { text, definition: fallbackDefinition }
@@ -4866,6 +4881,10 @@ function parseYuePayload(
       definition: asTrimmedString(parsed.definition),
     }
   } catch {
+    if (looksLikeJsonPayload(cleaned)) {
+      const salvaged = recoverTranslatePayload(cleaned)
+      return parseYuePayload(salvaged ? JSON.stringify(salvaged) : '', fallback, requireHan)
+    }
     const text =
       cleaned && (!requireHan || hasHan(cleaned))
         ? cleaned

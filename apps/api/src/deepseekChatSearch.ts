@@ -9,6 +9,7 @@ import {
   deepseekChatUsesThinking,
   recentDeepseekChatMessages,
   resolveDeepseekChatReasoningEffort,
+  shouldGenerateChatTitle,
   type DeepseekChatLlmExtrasOpts,
   type DeepseekChatMessage,
   type DeepseekChatStreamEvent,
@@ -65,7 +66,7 @@ function anthropicMessagesPayload(
   messages: DeepseekChatMessage[],
   thinkingEnabled: boolean,
   prompt: DeepseekChatPromptContext = {},
-  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> & { modelId?: string } = {},
+  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> & { modelId?: string; generateTitle?: boolean } = {},
 ): Record<string, unknown> {
   const recent = recentDeepseekChatMessages(messages)
   const llmOpts: DeepseekChatLlmExtrasOpts = {
@@ -92,7 +93,7 @@ function anthropicMessagesPayload(
       { type: 'deepseek_read_url', name: 'deepseek_read_url' },
     ],
     // No safety_check — #/chat is uncensored.
-    title: { enabled: true },
+    ...(shouldGenerateChatTitle(messages, extras) ? { title: { enabled: true } } : null),
   }
   // Thinking on Anthropic path (budget_tokens ignored on DeepSeek; effort via output_config).
   if (deepseekChatUsesThinking() && thinkingEnabled) {
@@ -154,7 +155,7 @@ export async function* streamDeepseekChatWithSearch(
   thinkingEnabled = true,
   signal?: AbortSignal,
   prompt: DeepseekChatPromptContext = {},
-  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> & { modelId?: string } = {},
+  extras: Pick<DeepseekChatLlmExtrasOpts, 'thinkingAuto' | 'chatMode'> & { modelId?: string; generateTitle?: boolean } = {},
 ): AsyncGenerator<DeepseekChatSearchStreamEvent, void, unknown> {
   if (!openaiConfigured()) {
     throw new Error('Chat model is not configured.')
