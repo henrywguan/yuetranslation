@@ -9,7 +9,9 @@ import { env } from './env.js'
 
 export const IMAGE_SEARCH_TOOL_NAME = 'search_images'
 export const IMAGE_SEARCHES_PER_TURN = 2
-export const IMAGE_SEARCH_RESULT_COUNT = 8
+/** Billing is per search regardless of count, so ask for spares. 12 matches the client cap. */
+export const IMAGE_SEARCH_RESULT_COUNT = 12
+const IMAGE_SEARCH_REQUEST_COUNT = 20
 /** DeepSeek image links expire after 7 days. */
 export const IMAGE_SEARCH_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000
 /** Distinct from native `image_search` so the client renders this as a gallery. */
@@ -130,7 +132,7 @@ export async function runImageSearch(
         'Content-Type': 'application/json',
       },
       // Deliberately no `localization` (user IP) and no full user message.
-      body: JSON.stringify({ type: 'text_to_image', query, count: IMAGE_SEARCH_RESULT_COUNT }),
+      body: JSON.stringify({ type: 'text_to_image', query, count: IMAGE_SEARCH_REQUEST_COUNT }),
       signal: opts.signal,
     })
     if (!res.ok) {
@@ -147,8 +149,8 @@ export async function runImageSearch(
     if (!images.length) return JSON.stringify({ results: [], note: NO_RESULTS })
     return JSON.stringify({
       // Image links stay out of the model context so they are not pasted into prose or files.
-      results: images.map((i) => ({ title: i.title, source: i.siteName })),
-      note: `The app shows these ${images.length} thumbnails with source credits automatically. Introduce them in one or two natural sentences without mentioning the app, the tool, or where the gallery sits. Do not embed images, repeat every result, or save them to files. You cannot see the pixels, so do not describe details.`,
+      results: images.slice(0, 6).map((i) => ({ title: i.title, source: i.siteName })),
+      note: `The app shows these thumbnails with source credits automatically. Introduce them in one or two natural sentences without mentioning the app, the tool, or where the gallery sits. Do not embed images, repeat every result, or save them to files. You cannot see the pixels, so do not describe details.`,
     })
   } catch (err) {
     if (!opts.signal?.aborted) {

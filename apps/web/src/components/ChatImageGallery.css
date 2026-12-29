@@ -45,7 +45,8 @@
   outline-offset: 2px;
 }
 
-.chat-gallery-tile img {
+.chat-gallery-tile img,
+.chat-gallery-pending {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
