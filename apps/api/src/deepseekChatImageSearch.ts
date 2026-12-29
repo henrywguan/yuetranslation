@@ -5,7 +5,7 @@
  * information: only DeepSeek's temporary thumbnails reach the client, each one
  * credited and linked to its source page. Nothing is copied into Workspace.
  */
-import { env } from './env.js'
+import { env, isDeepSeekApiHost } from './env.js'
 
 export const IMAGE_SEARCH_TOOL_NAME = 'search_images'
 export const IMAGE_SEARCHES_PER_TURN = 2
@@ -42,17 +42,8 @@ export function createImageSearchTurn(onResults: ImageSearchTurn['onResults']): 
   return { used: 0, onResults }
 }
 
-function searchApiBase(baseUrl: string): string | null {
-  try {
-    const u = new URL(baseUrl.trim())
-    return u.protocol === 'https:' && u.hostname === 'api.deepseek.com' ? u.origin : null
-  } catch {
-    return null
-  }
-}
-
 export function imageSearchConfigured(): boolean {
-  return Boolean(env.openaiApiKey && searchApiBase(env.openaiBaseUrl || ''))
+  return Boolean(env.openaiApiKey && isDeepSeekApiHost(env.openaiBaseUrl || ''))
 }
 
 function httpUrl(raw: unknown, httpsOnly = false): string {
@@ -124,8 +115,7 @@ export async function runImageSearch(
   }
 
   try {
-    const base = searchApiBase(env.openaiBaseUrl || '') || 'https://api.deepseek.com'
-    const res = await (opts.fetchImpl || fetch)(`${base}/v1/tools/search`, {
+    const res = await (opts.fetchImpl || fetch)('https://api.deepseek.com/v1/tools/search', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.openaiApiKey}`,
