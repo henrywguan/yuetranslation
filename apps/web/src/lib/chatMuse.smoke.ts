@@ -24,6 +24,7 @@ import {
   splitChatMuseThreads,
 } from './chatMuse'
 import { CHAT_MUSE_FLAG_KEY, isChatMuseEnabled, setChatMuseEnabled } from './chatMuseFlag'
+import { normalizeChatMuseLookState } from './chatMuseLook'
 
 const mem = new Map<string, string>()
 ;(globalThis as { localStorage?: Storage }).localStorage = {
@@ -166,6 +167,24 @@ assert.match(
   readFileSync(join(root, 'lib/chatMuseGenerate.ts'), 'utf8'),
   /chatMode: 'ask'/,
   'surface generation uses Ask mode',
+)
+const looks = normalizeChatMuseLookState({
+  selectedId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+  name: 'Harbor guide',
+  looks: [{ id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', prompt: 'teal scarf', createdAt: 1 }],
+})
+assert.equal(looks.selectedId, 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+assert.equal(looks.name, 'Harbor guide')
+assert.equal(normalizeChatMuseLookState({ selectedId: 'nope', looks: [] }).selectedId, null)
+assert.match(
+  readFileSync(join(root, 'pages/chat/muse/MuseProfileRail.tsx'), 'utf8'),
+  /Generate portrait/,
+  'profile can generate a custom Muse portrait',
+)
+assert.match(
+  readFileSync(join(root, 'pages/chat/muse/MuseAvatar.tsx'), 'utf8'),
+  /readChatMuseLookObjectUrl/,
+  'Muse avatar can show the chosen custom portrait',
 )
 
 console.log('chatMuse.smoke: ok')
