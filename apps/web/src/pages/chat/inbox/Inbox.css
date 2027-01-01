@@ -244,6 +244,17 @@
   color: var(--ds-blue);
 }
 
+.inbox-settings-chat-ui {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.35rem;
+}
+
+.inbox-settings-chat-ui .inbox-ws-menu-item.is-active {
+  background: var(--ds-blue-soft);
+}
+
 .inbox-settings-panel-body {
   display: flex;
   flex-direction: column;

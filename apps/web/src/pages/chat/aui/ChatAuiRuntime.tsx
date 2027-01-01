@@ -79,6 +79,8 @@ import {
   type ChatThread,
 } from '../../../lib/chatHistory'
 import { CHAT_CLOUD_HYDRATE_EVENT, mergeCloudThreadsIntoHistory } from '../../../lib/chatCloudSync'
+import { appendChatMuseApproval } from '../../../lib/chatMuse'
+import { isChatMuseEnabled } from '../../../lib/chatMuseFlag'
 import {
   agentForThread,
   CLOSE_STALL_ERROR,
@@ -280,6 +282,7 @@ export type ChatAuiSession = {
    * Pass `{ force: true }` for project/agent binds so an empty active draft is never reused.
    */
   startNewChat: (opts?: { force?: boolean }) => string
+  renameThread: (id: string, title: string) => void
   selectThread: (id: string) => void
   removeThread: (id: string) => void
   archiveThread: (id: string, archived: boolean) => void
@@ -967,6 +970,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
 
   const acceptWorkspaceLsConsent = useCallback(() => {
     writeWorkspaceLsConsent(true)
+    appendChatMuseApproval('consent', 'Allowed workspace writes in this browser')
     resumeAfterWorkspaceConsent()
   }, [resumeAfterWorkspaceConsent])
 
@@ -1977,6 +1981,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
           if (!result.ok) {
             // Still mark kept — file may already match index / untracked add failed softly.
             applyReviewForThread(tid, (prev) => setDiffDecision(prev, p, 'kept'))
+            appendChatMuseApproval('keep', `Kept ${p}`)
             if (result.stderr?.trim()) {
               setError(`Keep staged with warning: ${result.stderr.trim().slice(0, 240)}`)
             }
@@ -1984,6 +1989,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
           }
         }
         applyReviewForThread(tid, (prev) => setDiffDecision(prev, p, 'kept'))
+        appendChatMuseApproval('keep', `Kept ${p}`)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Keep failed')
       } finally {
@@ -2045,6 +2051,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
           return
         }
         applyReviewForThread(tid, (prev) => removeDiffPath(setDiffDecision(prev, p, 'rejected'), p))
+        appendChatMuseApproval('reject', `Rejected ${p}`)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Reject failed')
       } finally {
@@ -2541,9 +2548,9 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
     })()
   }, [activeId, busy, enqueuePrompt, followUpQueue, isThreadBusy, unlocked])
 
-  // In-tab scheduled prompts (Harness Phase 3) — only while tab open + Harness on.
+  // In-tab scheduled prompts — Harness, or the Muse shell while this tab is open.
   useEffect(() => {
-    if (!harnessOn || !unlocked) return
+    if ((!harnessOn && !isChatMuseEnabled()) || !unlocked) return
     const tick = () => {
       if (document.visibilityState === 'hidden') return
       const due = claimDueScheduleJobs()
@@ -2557,6 +2564,15 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
     tick()
     return () => window.clearInterval(id)
   }, [enqueuePrompt, harnessOn, isThreadBusy, refreshSchedules, unlocked])
+
+  const renameThread = useCallback(
+    (id: string, title: string) => {
+      const cur = threadsRef.current.find((t) => t.id === id)
+      if (!cur) return
+      persist(renameChatThreadByUser(cur, title, busyThreadIdsRef.current.has(id)))
+    },
+    [persist],
+  )
 
   const onCancel = useCallback(async () => {
     stopGeneration()
@@ -2809,6 +2825,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       pickOcr,
       removePendingFile,
       startNewChat,
+      renameThread,
       selectThread,
       removeThread,
       archiveThread,
@@ -2908,6 +2925,7 @@ export function ChatAuiRuntimeProvider({ children, unlocked }: Props) {
       setProOn,
       setSearchOn,
       startNewChat,
+      renameThread,
       stopGeneration,
       streamingId,
       thinking,
