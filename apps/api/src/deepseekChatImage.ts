@@ -113,6 +113,36 @@ export function hostChatImageBytes(input: {
   return row
 }
 
+const HOST_FETCH_MAX_BYTES = 4_000_000
+
+/**
+ * Keep a generated portrait on our short-lived image route.
+ * OpenAI may return a temporary https URL with no bytes; fetch that URL once
+ * from the server and host the result. Callers must pass an image this process just generated.
+ */
+export async function ensureHostedChatImage(image: GeneratedChatImage): Promise<GeneratedChatImage> {
+  if (image.bytes?.length && image.url.startsWith('/api/chat/generated-images/')) {
+    STORE.set(image.id, image)
+    return image
+  }
+  if (image.bytes?.length) {
+    return hostChatImageBytes({ bytes: image.bytes, mime: image.mime, prompt: image.prompt })
+  }
+  if (!/^https:\/\//i.test(image.url)) {
+    throw new Error('Image could not be saved.')
+  }
+  const res = await fetch(image.url, {
+    signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(20_000) : undefined,
+  })
+  if (!res.ok) throw new Error('Image could not be saved.')
+  const bytes = Buffer.from(await res.arrayBuffer())
+  if (!bytes.length || bytes.length > HOST_FETCH_MAX_BYTES) {
+    throw new Error('Image could not be saved.')
+  }
+  const mime = res.headers.get('content-type')?.split(';')[0]?.trim() || image.mime || 'image/png'
+  return hostChatImageBytes({ bytes, mime, prompt: image.prompt })
+}
+
 export function getGeneratedChatImage(id: string): GeneratedChatImage | null {
   pruneStore()
   const row = STORE.get(id)

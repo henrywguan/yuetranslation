@@ -137,6 +137,11 @@ assert.match(
   /Classic chat UI/,
   'Classic toggle preserved in Inbox settings',
 )
+assert.match(
+  readFileSync(join(root, 'pages/chat/inbox/InboxSettingsMenu.tsx'), 'utf8'),
+  /Muse chat UI/,
+  'Muse chat UI choice preserved in Inbox settings',
+)
 
 const rail = readFileSync(join(root, 'pages/chat/aui/ChatReviewRail.tsx'), 'utf8')
 assert.match(rail, /ChatDiffsPanel/, 'rail hosts diffs')

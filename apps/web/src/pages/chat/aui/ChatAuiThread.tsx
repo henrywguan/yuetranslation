@@ -776,9 +776,15 @@ function ComposerChrome({
   }
 
   // Solo / Conversation handoff — classic ChatPage already consumed this; AUI is default.
+  // Muse "Create a space" can stash a prefill after this thread is already mounted.
   useEffect(() => {
-    const prefill = consumeChatPrefill()
-    if (prefill) aui.composer.setText(prefill)
+    const apply = () => {
+      const prefill = consumeChatPrefill()
+      if (prefill) aui.composer.setText(prefill)
+    }
+    apply()
+    window.addEventListener('yue-chat-prefill', apply)
+    return () => window.removeEventListener('yue-chat-prefill', apply)
   }, [aui.composer])
 
   // Shift+Tab cycles Agent → Ask → Plan from the draft/modes only.

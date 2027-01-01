@@ -18,7 +18,12 @@ import {
   CHAT_DEEP_AVATAR_TRAIT_LABEL,
   CHAT_DEEP_AVATAR_TRAITS,
 } from '../../../lib/chatDeepAvatarPersona'
-import { setChatAuiEnabled } from '../../../lib/chatAuiFlag'
+import { isChatAuiEnabled, setChatAuiEnabled } from '../../../lib/chatAuiFlag'
+import {
+  clearChatShellQueryOverrides,
+  isChatMuseEnabled,
+  setChatMuseEnabled,
+} from '../../../lib/chatMuseFlag'
 import {
   CHAT_INBOX_COMPANION_OPEN_KEY,
   CHAT_READ_ALOUD_VOICES,
@@ -54,6 +59,7 @@ type CoverPos =
 function resolveSettingsPortalHost(): HTMLElement | null {
   if (typeof document === 'undefined') return null
   return (
+    (document.querySelector('.muse-shell') as HTMLElement | null) ||
     (document.querySelector('.inbox-shell') as HTMLElement | null) ||
     (document.querySelector('.ds-chat-sidebar') as HTMLElement | null) ||
     (document.querySelector('.ds-chat') as HTMLElement | null) ||
@@ -64,6 +70,7 @@ function resolveSettingsPortalHost(): HTMLElement | null {
 function coverTargetEl(): HTMLElement | null {
   if (typeof document === 'undefined') return null
   return (
+    (document.querySelector('.muse-shell') as HTMLElement | null) ||
     (document.querySelector('.inbox-shell') as HTMLElement | null) ||
     (document.querySelector('.ds-chat-sidebar') as HTMLElement | null)
   )
@@ -111,7 +118,10 @@ export function InboxSettingsMenu() {
     // Absolute inset when portaled into the Inbox shell / sidebar itself.
     if (
       target &&
-      (host === target || host.classList.contains('inbox-shell') || host.classList.contains('ds-chat-sidebar'))
+      (host === target ||
+        host.classList.contains('muse-shell') ||
+        host.classList.contains('inbox-shell') ||
+        host.classList.contains('ds-chat-sidebar'))
     ) {
       setCoverPos({ mode: 'absolute' })
       return
@@ -270,18 +280,44 @@ export function InboxSettingsMenu() {
               </button>
             </div>
             <div className="inbox-settings-panel-body">
-              <button
-                type="button"
-                role="menuitem"
-                className="inbox-ws-menu-item"
-                onClick={() => {
-                  closeMenu(false)
-                  setChatAuiEnabled(false)
-                  window.location.reload()
-                }}
-              >
-                Classic chat UI
-              </button>
+              <div className="inbox-settings-chat-ui" role="group" aria-label="Chat UI">
+                <span className="inbox-settings-companion-label">Chat UI</span>
+                {(
+                  [
+                    ['inbox', 'Inbox chat UI'],
+                    ['muse', 'Muse chat UI'],
+                    ['classic', 'Classic chat UI'],
+                  ] as const
+                ).map(([id, label]) => {
+                  const museOn = isChatMuseEnabled()
+                  const auiOn = isChatAuiEnabled()
+                  const active =
+                    id === 'muse' ? museOn : id === 'classic' ? !auiOn : auiOn && !museOn
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className={`inbox-ws-menu-item${active ? ' is-active' : ''}`}
+                      onClick={() => {
+                        closeMenu(false)
+                        if (id === 'classic') {
+                          setChatMuseEnabled(false)
+                          setChatAuiEnabled(false)
+                        } else {
+                          setChatAuiEnabled(true)
+                          setChatMuseEnabled(id === 'muse')
+                        }
+                        clearChatShellQueryOverrides()
+                        window.location.reload()
+                      }}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
               <button
                 type="button"
                 role="menuitem"

@@ -387,6 +387,7 @@ assert.match(shell, /ProjectCreateWizard/, 'New Project uses name + workspace wi
 assert.match(shell, /createAndFocusProject|Overseer chat/, 'New Project opens Overseer')
 const settings = readFileSync(join(root, 'pages/chat/inbox/InboxSettingsMenu.tsx'), 'utf8')
 assert.match(settings, /Classic chat UI/, 'classic toggle preserved in settings')
+assert.match(settings, /Muse chat UI/, 'Muse chat UI choice sits in settings')
 assert.match(settings, /Back to app/, 'Back to app preserved in settings')
 assert.match(settings, /ThemeToggle/, 'theme toggle in settings')
 assert.match(settings, /inbox-settings-notes-input/, 'Companion notes field in settings')

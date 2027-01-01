@@ -1,0 +1,454 @@
+/* Muse shell — DeepSeek tokens, messenger layout. */
+
+.ds-chat.muse-chat {
+  display: flex;
+  flex-direction: column;
+  height: var(--ds-chat-vh, 100dvh);
+  max-height: var(--ds-chat-vh, 100dvh);
+  overflow: hidden;
+  background: var(--ds-canvas);
+  color: var(--ds-text);
+}
+
+.muse-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.muse-nav {
+  display: flex;
+  min-height: 0;
+  height: 100%;
+}
+
+.muse-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 4.6rem;
+  padding: 0.55rem 0.3rem;
+  border-right: 1px solid var(--ds-divider);
+  background: var(--ds-surface-1);
+}
+
+.muse-rail-btn,
+.muse-tab,
+.muse-icon-btn,
+.muse-text-btn,
+.muse-primary-btn,
+.muse-row,
+.muse-card,
+.muse-avatar-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.muse-rail-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.4rem 0.15rem;
+  border-radius: 0.7rem;
+  font-size: 0.68rem;
+  color: var(--ds-text-2);
+}
+
+.muse-rail-btn.is-on,
+.muse-tab.is-on,
+.muse-row.is-on {
+  background: var(--ds-blue-soft);
+  color: var(--ds-text);
+}
+
+.muse-rail-mark {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--ds-canvas);
+  border: 1px solid var(--ds-divider);
+  font-weight: 700;
+}
+
+.muse-list {
+  width: 16.5rem;
+  min-width: 0;
+  overflow: auto;
+  padding: 0.7rem 0.65rem 1rem;
+  border-right: 1px solid var(--ds-divider);
+  background: var(--ds-canvas);
+}
+
+.muse-list-head,
+.muse-surface-head,
+.muse-chat-header,
+.muse-profile-head,
+.muse-row-actions,
+.muse-profile-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.muse-list-head,
+.muse-surface-head {
+  justify-content: space-between;
+  margin-bottom: 0.55rem;
+}
+
+.muse-list-label,
+.muse-row-kicker {
+  display: block;
+  margin: 0.7rem 0 0.25rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ds-text-3);
+}
+
+.muse-row,
+.muse-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.6rem;
+  border-radius: 0.75rem;
+}
+
+.muse-row:hover,
+.muse-card:hover {
+  background: var(--ds-surface-1);
+}
+
+.muse-row-title,
+.muse-card strong {
+  font-weight: 650;
+}
+
+.muse-card {
+  border: 1px solid var(--ds-divider);
+  background: var(--ds-canvas);
+  margin-bottom: 0.45rem;
+}
+
+.muse-card span,
+.muse-card p,
+.muse-empty-note,
+.muse-profile-head p {
+  color: var(--ds-text-2);
+  font-size: 0.88rem;
+}
+
+.muse-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.muse-chat-header {
+  flex-shrink: 0;
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid var(--ds-divider);
+}
+
+.muse-chat-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.muse-chat-heading strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muse-chat-pane,
+.muse-surface-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.muse-chat-pane.is-hidden {
+  display: none;
+}
+
+.muse-chat .aui-layout,
+.muse-chat .aui-thread {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.muse-chat .aui-bubble.is-user {
+  border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
+}
+
+.muse-chat .aui-bubble.is-assistant,
+.muse-chat .aui-msg.is-assistant .aui-bubble {
+  border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
+}
+
+.muse-surface {
+  overflow: auto;
+  padding: 0.9rem 1rem 1.4rem;
+}
+
+.muse-surface h2,
+.muse-surface h3 {
+  margin: 0 0 0.55rem;
+}
+
+.muse-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.muse-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.35rem 0;
+  border: 1px solid var(--ds-divider);
+  border-radius: 0.7rem;
+  background: var(--ds-surface-1);
+  color: var(--ds-text);
+  font: inherit;
+  padding: 0.5rem 0.65rem;
+}
+
+.muse-primary-btn {
+  border-radius: 999px;
+  background: var(--ds-blue);
+  color: #fff;
+  padding: 0.4rem 0.8rem;
+}
+
+.muse-text-btn {
+  border-radius: 999px;
+  padding: 0.28rem 0.55rem;
+  color: var(--ds-blue);
+}
+
+.muse-text-btn.is-on {
+  background: var(--ds-blue-soft);
+}
+
+.muse-icon-btn {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+}
+
+.muse-error {
+  color: var(--ds-danger);
+}
+
+.muse-avatar-btn {
+  padding: 0;
+  border-radius: 999px;
+}
+
+.muse-avatar {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-divider);
+}
+
+.muse-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+}
+
+.muse-avatar.is-both img {
+  position: absolute;
+  width: 68%;
+  height: 68%;
+  border-radius: 999px;
+  border: 1px solid var(--ds-canvas);
+}
+
+.muse-avatar.is-both img:first-child {
+  left: 0;
+  top: 16%;
+}
+
+.muse-avatar.is-both img:last-child {
+  right: 0;
+  bottom: 0;
+}
+
+.muse-profile {
+  width: min(22rem, 92vw);
+  flex: 0 0 min(22rem, 92vw);
+  border-left: 1px solid var(--ds-divider);
+  background: var(--ds-canvas);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.muse-profile-head,
+.muse-profile-tabs,
+.muse-profile-body {
+  padding: 0.7rem;
+}
+
+.muse-profile-body {
+  overflow: auto;
+  min-height: 0;
+}
+
+.muse-profile-head p {
+  margin: 0.1rem 0 0;
+}
+
+.muse-look-picks,
+.muse-look-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.muse-look-choice {
+  appearance: none;
+  width: 4.4rem;
+  height: 4.4rem;
+  padding: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 2px solid var(--ds-divider);
+  background: var(--ds-surface-1);
+  cursor: pointer;
+}
+
+.muse-look-choice.is-on {
+  border-color: var(--ds-blue);
+}
+
+.muse-look-choice img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.muse-lib-thumb {
+  width: 100%;
+  max-height: 8rem;
+  object-fit: cover;
+  border-radius: 0.55rem;
+}
+
+.muse-steps {
+  margin: 0.35rem 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.muse-tabs {
+  display: none;
+}
+
+.muse-drawer-backdrop,
+.muse-menu-btn {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .muse-rail {
+    display: none;
+  }
+
+  .muse-nav-wrap {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    transform: translateX(-105%);
+    transition: transform 0.18s ease;
+    background: var(--ds-canvas);
+  }
+
+  .muse-nav-wrap.is-open {
+    transform: none;
+  }
+
+  .muse-list {
+    width: min(18rem, 82vw);
+  }
+
+  .muse-menu-btn,
+  .muse-tabs {
+    display: flex;
+  }
+
+  .muse-tabs {
+    flex-shrink: 0;
+    justify-content: space-around;
+    border-top: 1px solid var(--ds-divider);
+    padding: 0.25rem 0.2rem calc(0.25rem + env(safe-area-inset-bottom));
+    background: var(--ds-canvas);
+  }
+
+  .muse-tab {
+    flex: 1 1 auto;
+    padding: 0.45rem 0.2rem;
+    border-radius: 0.6rem;
+    font-size: 0.75rem;
+  }
+
+  .muse-drawer-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    border: 0;
+    background: color-mix(in srgb, #000 35%, transparent);
+  }
+
+  .muse-profile {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 22;
+    width: min(22rem, 100%);
+    flex-basis: auto;
+  }
+
+  .muse-chat-header .muse-text-btn {
+    display: none;
+  }
+
+  .muse-chat-header .inbox-settings-wrap {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 900px) {
+  .muse-nav-wrap {
+    display: flex;
+    min-height: 0;
+    height: 100%;
+  }
+}

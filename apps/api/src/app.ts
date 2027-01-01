@@ -109,6 +109,7 @@ import { getChatGateChallenge, postChatGateUnlock } from './chatGateUnlock.js'
 import { postDeepseekChat } from './deepseekChatRoutes.js'
 import { postDeepseekChatFile } from './deepseekChatFiles.js'
 import { postDeepseekChatOcr } from './deepseekChatOcr.js'
+import { postDeepseekChatMusePortrait } from './deepseekChatMusePortrait.js'
 import { postDeepseekChatAsr, postDeepseekChatTts } from './deepseekChatVoice.js'
 import {
   deleteChatSandbox,
@@ -2115,6 +2116,7 @@ app.post('/api/chat/files', postDeepseekChatFile)
 app.post('/api/chat/tts', postDeepseekChatTts)
 app.post('/api/chat/asr', postDeepseekChatAsr)
 app.post('/api/chat/ocr', postDeepseekChatOcr)
+app.post('/api/chat/muse-portrait', postDeepseekChatMusePortrait)
 app.get('/api/chat/sandbox', getChatSandboxes)
 app.post('/api/chat/sandbox', postChatSandbox)
 app.get('/api/chat/sandbox/:id', getChatSandbox)

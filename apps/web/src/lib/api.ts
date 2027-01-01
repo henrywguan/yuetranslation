@@ -1115,6 +1115,28 @@ export async function uploadDeepseekChatFile(
   }
 }
 
+/** Generate one Muse portrait with the same image backend as chat `generate_image`. */
+export async function generateMusePortrait(prompt: string): Promise<{ id: string; url: string }> {
+  const res = await apiFetch('/chat/muse-portrait', {
+    method: 'POST',
+    body: JSON.stringify({ prompt }),
+  })
+  if (!res.ok) await throwApiError(res, 'Portrait generation failed')
+  const data = (await res.json()) as { id?: string; url?: string }
+  if (!data.id || !data.url) throw new Error('Portrait response was incomplete.')
+  return { id: data.id, url: data.url }
+}
+
+/** Download a hosted chat image so a Muse portrait can be kept on this device. */
+export async function fetchChatGeneratedImageBlob(url: string): Promise<Blob> {
+  if (!/^\/api\/chat\/generated-images\/[0-9a-f-]{36}$/i.test(url)) {
+    throw new Error('Portrait image path was invalid.')
+  }
+  const res = await fetch(url, { credentials: 'include' })
+  if (!res.ok) throw new Error('Portrait image could not be saved.')
+  return res.blob()
+}
+
 /** Stream DeepSeek Chat tokens (Family/Business). */
 export async function streamDeepseekChat(
   messages: DeepseekChatApiMessage[],
