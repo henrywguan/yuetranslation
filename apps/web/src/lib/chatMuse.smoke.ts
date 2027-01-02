@@ -186,5 +186,13 @@ assert.match(
   /readChatMuseLookObjectUrl/,
   'Muse avatar can show the chosen custom portrait',
 )
+const museNav = readFileSync(join(root, 'pages/chat/muse/MuseNav.tsx'), 'utf8')
+assert.match(museNav, /muse-nav-icon/, 'sidebar rows lead with an icon')
+assert.match(museNav, /MuseIcon id=\{tab.id\}/, 'bottom tabs show an icon above the label')
+assert.match(
+  readFileSync(join(root, 'pages/chat/muse/Muse.css'), 'utf8'),
+  /\.muse-tab span[\s\S]*font-size:\s*0\.64rem/,
+  'bottom tab labels stay smaller than the icons',
+)
 
 console.log('chatMuse.smoke: ok')

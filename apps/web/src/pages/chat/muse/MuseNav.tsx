@@ -1,63 +1,101 @@
+import type { ReactNode } from 'react'
 import type { ChatThread } from '../../../lib/chatHistory'
 import type { ChatInboxProject, ChatInboxWorkspace } from '../../../lib/chatInbox'
 
 export type MuseSurface = 'chat' | 'search' | 'feed' | 'ideas' | 'goals' | 'library' | 'spaces'
 
-function MuseRailIcon({ id }: { id: MuseSurface }) {
-  const common = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true } as const
+export type MuseIconId = MuseSurface | 'space' | 'project' | 'side'
+
+/** Outline icons in the Muse sidebar style: simple strokes, no filled badges. */
+export function MuseIcon({ id, size = 22 }: { id: MuseIconId; size?: number }) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    'aria-hidden': true,
+  } as const
+  const stroke = { stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+  let body: ReactNode
   if (id === 'search') {
-    return (
-      <svg {...common}>
-        <circle cx="7" cy="7" r="4.2" stroke="currentColor" strokeWidth="1.4" />
-        <path d="M10.2 10.2 13.5 13.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
+    body = (
+      <>
+        <circle cx="11" cy="11" r="6.2" {...stroke} />
+        <path d="M15.6 15.6 20 20" {...stroke} />
+      </>
     )
-  }
-  if (id === 'feed') {
-    return (
-      <svg {...common}>
-        <path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
+  } else if (id === 'feed') {
+    body = (
+      <>
+        <rect x="5" y="4" width="14" height="16" rx="2" {...stroke} />
+        <path d="M8.5 9h7M8.5 12.5h7M8.5 16h4.5" {...stroke} />
+      </>
     )
-  }
-  if (id === 'ideas') {
-    return (
-      <svg {...common}>
-        <path d="M8 2.5a3.6 3.6 0 0 1 2.2 6.5c-.5.4-.8 1-.8 1.6H6.6c0-.6-.3-1.2-.8-1.6A3.6 3.6 0 0 1 8 2.5Z" stroke="currentColor" strokeWidth="1.4" />
-        <path d="M6.6 12.2h2.8M7 13.6h2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
+  } else if (id === 'ideas') {
+    body = (
+      <>
+        <path d="M12 3.5a5.2 5.2 0 0 1 3.1 9.4c-.7.5-1.1 1.3-1.1 2.2h-4c0-.9-.4-1.7-1.1-2.2A5.2 5.2 0 0 1 12 3.5Z" {...stroke} />
+        <path d="M10 17.4h4M10.6 19.6h2.8" {...stroke} />
+      </>
     )
-  }
-  if (id === 'goals') {
-    return (
-      <svg {...common}>
-        <circle cx="8" cy="8" r="5.2" stroke="currentColor" strokeWidth="1.4" />
-        <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="1.4" />
-      </svg>
+  } else if (id === 'goals') {
+    body = (
+      <>
+        <rect x="4.5" y="4.5" width="15" height="15" rx="3" {...stroke} />
+        <path d="m8.2 12.2 2.5 2.5 5.1-5.4" {...stroke} />
+      </>
     )
-  }
-  if (id === 'library') {
-    return (
-      <svg {...common}>
-        <path d="M3.5 3.5h3.2v9H3.5zM7.4 3.5H10v9H7.4zM11 4.2l1.8-.4 1.5 8.4-1.8.4z" stroke="currentColor" strokeWidth="1.3" />
-      </svg>
+  } else if (id === 'library') {
+    body = (
+      <>
+        <rect x="4" y="4" width="6.4" height="6.4" rx="1.2" {...stroke} />
+        <rect x="13.6" y="4" width="6.4" height="6.4" rx="1.2" {...stroke} />
+        <rect x="4" y="13.6" width="6.4" height="6.4" rx="1.2" {...stroke} />
+        <rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.2" {...stroke} />
+      </>
     )
+  } else if (id === 'space' || id === 'spaces') {
+    body = (
+      <>
+        <circle cx="12" cy="12" r="8" {...stroke} />
+        <path d="M12 8.2v7.6M8.2 12h7.6" {...stroke} />
+      </>
+    )
+  } else if (id === 'project') {
+    body = <path d="M4.5 8.2h5l1.6 1.8H19.5v8.2H4.5V8.2Z" {...stroke} />
+  } else if (id === 'side') {
+    body = <path d="M5 6.2h14v9.2H10.2L6.4 18.4v-3H5V6.2Z" {...stroke} />
+  } else {
+    body = <path d="M5 6.2h14v9.2H10.2L6.4 18.4v-3H5V6.2Z" {...stroke} />
   }
-  return (
-    <svg {...common}>
-      <path d="M3 4.2h10v6.2H7.2L4.2 12.6V10.4H3V4.2Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-    </svg>
-  )
+  return <svg {...common}>{body}</svg>
 }
 
-const RAIL: Array<{ id: MuseSurface; label: string }> = [
-  { id: 'chat', label: 'Chat' },
-  { id: 'search', label: 'Search' },
-  { id: 'feed', label: 'Feed' },
-  { id: 'ideas', label: 'Ideas' },
-  { id: 'goals', label: 'Goals' },
-  { id: 'library', label: 'Library' },
-]
+function NavRow({
+  icon,
+  label,
+  active,
+  onClick,
+}: {
+  icon: MuseIconId
+  label: string
+  active?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={`muse-nav-item${active ? ' is-on' : ''}`}
+      aria-current={active ? 'page' : undefined}
+      onClick={onClick}
+    >
+      <span className="muse-nav-icon">
+        <MuseIcon id={icon} />
+      </span>
+      <span className="muse-nav-label">{label}</span>
+    </button>
+  )
+}
 
 export function MuseNav({
   surface,
@@ -88,82 +126,58 @@ export function MuseNav({
 }) {
   return (
     <div className="muse-nav">
-      <nav className="muse-rail" aria-label="Muse">
-        {RAIL.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`muse-rail-btn${surface === item.id ? ' is-on' : ''}`}
-            aria-current={surface === item.id ? 'page' : undefined}
-            onClick={() => onSurface(item.id)}
-          >
-            <span className="muse-rail-mark" aria-hidden>
-              <MuseRailIcon id={item.id} />
-            </span>
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
       <aside className="muse-list" aria-label="Chats and spaces">
-        <div className="muse-list-head">
-          <strong>Chats</strong>
-          <button
-            type="button"
-            className="muse-text-btn"
-            onClick={onNewSideChat}
-            disabled={newChatBusy}
-          >
-            New side chat
-          </button>
-        </div>
+        <div className="muse-list-brand">Muse</div>
+        <div className="muse-list-label">Tabs</div>
         {main ? (
-          <button
-            type="button"
-            className={`muse-row${activeId === main.id && surface === 'chat' ? ' is-on' : ''}`}
+          <NavRow
+            icon="chat"
+            label="Main chat"
+            active={activeId === main.id && surface === 'chat'}
             onClick={() => onOpenThread(main.id)}
-          >
-            <span className="muse-row-kicker">Main chat</span>
-            <span className="muse-row-title">{main.title || 'Main chat'}</span>
-          </button>
+          />
         ) : null}
-        <div className="muse-list-label">Spaces</div>
-        <button type="button" className="muse-row" onClick={onCreateSpace}>
-          <span className="muse-row-title">Create a space</span>
-        </button>
+        <NavRow icon="feed" label="Feed" active={surface === 'feed'} onClick={() => onSurface('feed')} />
+        <NavRow icon="ideas" label="Ideas" active={surface === 'ideas'} onClick={() => onSurface('ideas')} />
+        <NavRow icon="goals" label="Goals" active={surface === 'goals'} onClick={() => onSurface('goals')} />
+        <div className="muse-list-rule" />
+        <div className="muse-list-label">More</div>
+        <NavRow icon="search" label="Search" active={surface === 'search'} onClick={() => onSurface('search')} />
+        <NavRow icon="library" label="Library" active={surface === 'library'} onClick={() => onSurface('library')} />
         {projects.map((project) => (
-          <button
+          <NavRow
             key={project.id}
-            type="button"
-            className="muse-row"
+            icon="project"
+            label={project.title}
             onClick={() => {
               const threadId = project.threadIds[0]
               if (threadId) onOpenThread(threadId)
               else onSurface('spaces')
             }}
-          >
-            <span className="muse-row-kicker">Project</span>
-            <span className="muse-row-title">{project.title}</span>
-          </button>
+          />
         ))}
         {spaces.map((space) => (
-          <button key={space.id} type="button" className="muse-row" onClick={() => onOpenSpace(space)}>
-            <span className="muse-row-kicker">{space.kind}</span>
-            <span className="muse-row-title">{space.title}</span>
-          </button>
+          <NavRow key={space.id} icon="space" label={space.title} onClick={() => onOpenSpace(space)} />
         ))}
-        <div className="muse-list-label">Side chats</div>
+        <NavRow icon="spaces" label="Create a space" onClick={onCreateSpace} />
+        <div className="muse-list-rule" />
+        <div className="muse-list-head">
+          <span className="muse-list-label">Side chats</span>
+          <button type="button" className="muse-text-btn" onClick={onNewSideChat} disabled={newChatBusy}>
+            New side chat
+          </button>
+        </div>
         {sideChats.length === 0 ? (
           <p className="muse-empty-note">Side chats stay apart from the main chat.</p>
         ) : (
           sideChats.map((thread) => (
-            <button
+            <NavRow
               key={thread.id}
-              type="button"
-              className={`muse-row${activeId === thread.id && surface === 'chat' ? ' is-on' : ''}`}
+              icon="side"
+              label={thread.title || 'New side chat'}
+              active={activeId === thread.id && surface === 'chat'}
               onClick={() => onOpenThread(thread.id)}
-            >
-              <span className="muse-row-title">{thread.title || 'New side chat'}</span>
-            </button>
+            />
           ))
         )}
       </aside>
@@ -178,18 +192,25 @@ export function MuseTabBar({
   surface: MuseSurface
   onSurface: (surface: MuseSurface) => void
 }) {
-  const tabs: MuseSurface[] = ['chat', 'feed', 'ideas', 'goals', 'library']
+  const tabs: Array<{ id: MuseSurface; label: string }> = [
+    { id: 'chat', label: 'Chat' },
+    { id: 'feed', label: 'Feed' },
+    { id: 'ideas', label: 'Ideas' },
+    { id: 'goals', label: 'Goals' },
+    { id: 'library', label: 'Library' },
+  ]
   return (
     <nav className="muse-tabs" aria-label="Muse tabs">
-      {tabs.map((id) => (
+      {tabs.map((tab) => (
         <button
-          key={id}
+          key={tab.id}
           type="button"
-          className={`muse-tab${surface === id ? ' is-on' : ''}`}
-          aria-current={surface === id ? 'page' : undefined}
-          onClick={() => onSurface(id)}
+          className={`muse-tab${surface === tab.id ? ' is-on' : ''}`}
+          aria-current={surface === tab.id ? 'page' : undefined}
+          onClick={() => onSurface(tab.id)}
         >
-          {id === 'chat' ? 'Chat' : id[0]!.toUpperCase() + id.slice(1)}
+          <MuseIcon id={tab.id} size={24} />
+          <span>{tab.label}</span>
         </button>
       ))}
     </nav>
