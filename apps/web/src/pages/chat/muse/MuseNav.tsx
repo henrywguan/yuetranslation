@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ChatThread } from '../../../lib/chatHistory'
 import type { ChatInboxProject, ChatInboxWorkspace } from '../../../lib/chatInbox'
+import { InboxSettingsMenu } from '../inbox/InboxSettingsMenu'
 
 export type MuseSurface = 'chat' | 'search' | 'feed' | 'ideas' | 'goals' | 'library' | 'spaces'
 
@@ -27,8 +28,8 @@ export function MuseIcon({ id, size = 22 }: { id: MuseIconId; size?: number }) {
   } else if (id === 'feed') {
     body = (
       <>
-        <rect x="5" y="4" width="14" height="16" rx="2" {...stroke} />
-        <path d="M8.5 9h7M8.5 12.5h7M8.5 16h4.5" {...stroke} />
+        <path d="M7 4.5h8.5A1.5 1.5 0 0 1 17 6v13.5H8.2A2.2 2.2 0 0 1 6 17.3V6.2" {...stroke} />
+        <path d="M9 8.2h5.2M9 11.2h5.2M9 14.2h3.4" {...stroke} />
       </>
     )
   } else if (id === 'ideas') {
@@ -161,12 +162,7 @@ export function MuseNav({
         ))}
         <NavRow icon="spaces" label="Create a space" onClick={onCreateSpace} />
         <div className="muse-list-rule" />
-        <div className="muse-list-head">
-          <span className="muse-list-label">Side chats</span>
-          <button type="button" className="muse-text-btn" onClick={onNewSideChat} disabled={newChatBusy}>
-            New side chat
-          </button>
-        </div>
+        <div className="muse-list-label">Side chats</div>
         {sideChats.length === 0 ? (
           <p className="muse-empty-note">Side chats stay apart from the main chat.</p>
         ) : (
@@ -180,6 +176,35 @@ export function MuseNav({
             />
           ))
         )}
+        <div className="muse-list-foot">
+          <div className="muse-list-settings">
+            <InboxSettingsMenu />
+          </div>
+          <button
+            type="button"
+            className={`muse-search-pill${surface === 'search' ? ' is-on' : ''}`}
+            onClick={() => onSurface('search')}
+          >
+            Search
+          </button>
+          <button
+            type="button"
+            className="muse-compose-btn"
+            aria-label="New side chat"
+            disabled={newChatBusy}
+            onClick={onNewSideChat}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path
+                d="M5 6.2h9.2v9.2H9.4L6.2 18.2v-2.8H5V6.2Z"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinejoin="round"
+              />
+              <path d="M14.2 8.2 18.4 4l1.6 1.6-4.2 4.2-2 .4.4-2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
       </aside>
     </div>
   )
@@ -206,11 +231,11 @@ export function MuseTabBar({
           key={tab.id}
           type="button"
           className={`muse-tab${surface === tab.id ? ' is-on' : ''}`}
+          aria-label={tab.label}
           aria-current={surface === tab.id ? 'page' : undefined}
           onClick={() => onSurface(tab.id)}
         >
           <MuseIcon id={tab.id} size={24} />
-          <span>{tab.label}</span>
         </button>
       ))}
     </nav>

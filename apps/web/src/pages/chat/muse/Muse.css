@@ -100,10 +100,56 @@
 .muse-list {
   width: 17.5rem;
   min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   overflow: auto;
-  padding: 0.85rem 0.7rem 1rem;
+  padding: 0.85rem 0.7rem 0.75rem;
   border-right: 1px solid var(--ds-divider);
   background: var(--ds-canvas);
+}
+
+.muse-list-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.7rem 0.15rem 0.15rem;
+}
+
+.muse-list-settings .inbox-header-settings,
+.muse-compose-btn,
+.muse-search-pill {
+  appearance: none;
+  border: 0;
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+
+.muse-list-settings .inbox-header-settings,
+.muse-compose-btn {
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.muse-search-pill {
+  flex: 1 1 auto;
+  height: 2.45rem;
+  border-radius: 999px;
+  padding: 0 0.9rem;
+  text-align: left;
+  color: var(--ds-text-3);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.muse-search-pill.is-on {
+  color: var(--ds-text);
 }
 
 .muse-list-head,
@@ -420,45 +466,45 @@
     width: min(18rem, 82vw);
   }
 
-  .muse-menu-btn,
+  .muse-menu-btn {
+    display: grid;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 999px;
+    background: var(--ds-surface-2);
+  }
+
   .muse-tabs {
     display: flex;
   }
 
   .muse-tabs {
     flex-shrink: 0;
-    justify-content: space-around;
-    border-top: 1px solid var(--ds-divider);
-    padding: 0.25rem 0.2rem calc(0.25rem + env(safe-area-inset-bottom));
-    background: var(--ds-canvas);
+    justify-content: space-between;
+    align-items: center;
+    margin: 0.35rem 0.7rem calc(0.45rem + env(safe-area-inset-bottom));
+    padding: 0.28rem 0.35rem;
+    border-radius: 999px;
+    background: var(--ds-surface-2);
   }
 
   .muse-tab {
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.12rem;
-    padding: 0.28rem 0.15rem 0.2rem;
-    border-radius: 0.7rem;
-    color: var(--ds-text-2);
+    width: 2.7rem;
+    height: 2.7rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    color: var(--ds-text);
   }
 
   .muse-tab svg {
-    width: 1.5rem;
-    height: 1.5rem;
-  }
-
-  .muse-tab span {
-    font-size: 0.64rem;
-    font-weight: 560;
-    letter-spacing: -0.01em;
-    line-height: 1.1;
+    width: 1.45rem;
+    height: 1.45rem;
   }
 
   .muse-tab.is-on {
-    background: transparent;
+    background: color-mix(in srgb, var(--ds-text) 14%, var(--ds-surface-2));
     color: var(--ds-text);
   }
 
