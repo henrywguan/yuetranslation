@@ -24,17 +24,58 @@
   height: 100%;
 }
 
-.muse-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  width: 4.6rem;
-  padding: 0.55rem 0.3rem;
-  border-right: 1px solid var(--ds-divider);
-  background: var(--ds-surface-1);
+.muse-list-brand {
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  padding: 0.15rem 0.55rem 0.35rem;
 }
 
-.muse-rail-btn,
+.muse-nav-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ds-text);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.62rem 0.7rem;
+  border-radius: 999px;
+}
+
+.muse-nav-item:hover,
+.muse-nav-item.is-on {
+  background: var(--ds-surface-2);
+}
+
+.muse-nav-icon {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: 0 0 auto;
+  color: var(--ds-text);
+}
+
+.muse-nav-label {
+  font-size: 1.02rem;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muse-list-rule {
+  height: 1px;
+  margin: 0.55rem 0.35rem;
+  background: var(--ds-divider);
+}
+
 .muse-tab,
 .muse-icon-btn,
 .muse-text-btn,
@@ -50,42 +91,65 @@
   cursor: pointer;
 }
 
-.muse-rail-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.4rem 0.15rem;
-  border-radius: 0.7rem;
-  font-size: 0.68rem;
-  color: var(--ds-text-2);
-}
-
-.muse-rail-btn.is-on,
 .muse-tab.is-on,
 .muse-row.is-on {
   background: var(--ds-blue-soft);
   color: var(--ds-text);
 }
 
-.muse-rail-mark {
-  width: 1.7rem;
-  height: 1.7rem;
+.muse-list {
+  width: 17.5rem;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 0.85rem 0.7rem 0.75rem;
+  border-right: 1px solid var(--ds-divider);
+  background: var(--ds-canvas);
+}
+
+.muse-list-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.7rem 0.15rem 0.15rem;
+}
+
+.muse-list-settings .inbox-header-settings,
+.muse-compose-btn,
+.muse-search-pill {
+  appearance: none;
+  border: 0;
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+
+.muse-list-settings .inbox-header-settings,
+.muse-compose-btn {
+  width: 2.45rem;
+  height: 2.45rem;
   border-radius: 999px;
   display: grid;
   place-items: center;
-  background: var(--ds-canvas);
-  border: 1px solid var(--ds-divider);
-  font-weight: 700;
+  flex: 0 0 auto;
 }
 
-.muse-list {
-  width: 16.5rem;
-  min-width: 0;
-  overflow: auto;
-  padding: 0.7rem 0.65rem 1rem;
-  border-right: 1px solid var(--ds-divider);
-  background: var(--ds-canvas);
+.muse-search-pill {
+  flex: 1 1 auto;
+  height: 2.45rem;
+  border-radius: 999px;
+  padding: 0 0.9rem;
+  text-align: left;
+  color: var(--ds-text-3);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.muse-search-pill.is-on {
+  color: var(--ds-text);
 }
 
 .muse-list-head,
@@ -108,11 +172,18 @@
 .muse-list-label,
 .muse-row-kicker {
   display: block;
-  margin: 0.7rem 0 0.25rem;
+  margin: 0.55rem 0 0.2rem;
+  padding: 0 0.7rem;
   font-size: 0.72rem;
-  letter-spacing: 0.04em;
+  font-weight: 650;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ds-text-3);
+}
+
+.muse-list-head .muse-list-label {
+  margin: 0;
+  padding: 0;
 }
 
 .muse-row,
@@ -378,10 +449,6 @@
 }
 
 @media (max-width: 899px) {
-  .muse-rail {
-    display: none;
-  }
-
   .muse-nav-wrap {
     position: absolute;
     inset: 0 auto 0 0;
@@ -399,24 +466,46 @@
     width: min(18rem, 82vw);
   }
 
-  .muse-menu-btn,
+  .muse-menu-btn {
+    display: grid;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 999px;
+    background: var(--ds-surface-2);
+  }
+
   .muse-tabs {
     display: flex;
   }
 
   .muse-tabs {
     flex-shrink: 0;
-    justify-content: space-around;
-    border-top: 1px solid var(--ds-divider);
-    padding: 0.25rem 0.2rem calc(0.25rem + env(safe-area-inset-bottom));
-    background: var(--ds-canvas);
+    justify-content: space-between;
+    align-items: center;
+    margin: 0.35rem 0.7rem calc(0.45rem + env(safe-area-inset-bottom));
+    padding: 0.28rem 0.35rem;
+    border-radius: 999px;
+    background: var(--ds-surface-2);
   }
 
   .muse-tab {
-    flex: 1 1 auto;
-    padding: 0.45rem 0.2rem;
-    border-radius: 0.6rem;
-    font-size: 0.75rem;
+    width: 2.7rem;
+    height: 2.7rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    color: var(--ds-text);
+  }
+
+  .muse-tab svg {
+    width: 1.45rem;
+    height: 1.45rem;
+  }
+
+  .muse-tab.is-on {
+    background: color-mix(in srgb, var(--ds-text) 14%, var(--ds-surface-2));
+    color: var(--ds-text);
   }
 
   .muse-drawer-backdrop {

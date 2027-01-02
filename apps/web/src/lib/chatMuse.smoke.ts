@@ -144,9 +144,9 @@ assert.match(settings, /Inbox chat UI/, 'Inbox chat UI choice')
 assert.match(readFileSync(join(root, 'App.tsx'), 'utf8'), /ChatMusePage/, 'App routes Muse')
 assert.match(settings, /clearChatShellQueryOverrides/, 'settings clears muse query before reload')
 assert.match(
-  readFileSync(join(root, 'pages/chat/muse/MuseChatHeader.tsx'), 'utf8'),
+  readFileSync(join(root, 'pages/chat/muse/MuseNav.tsx'), 'utf8'),
   /InboxSettingsMenu/,
-  'Muse header keeps settings reachable on phone',
+  'Muse sidebar keeps settings reachable',
 )
 assert.match(
   readFileSync(join(root, 'pages/chat/muse/ChatMusePage.tsx'), 'utf8'),
@@ -185,6 +185,15 @@ assert.match(
   readFileSync(join(root, 'pages/chat/muse/MuseAvatar.tsx'), 'utf8'),
   /readChatMuseLookObjectUrl/,
   'Muse avatar can show the chosen custom portrait',
+)
+const museNav = readFileSync(join(root, 'pages/chat/muse/MuseNav.tsx'), 'utf8')
+assert.match(museNav, /muse-nav-icon/, 'sidebar rows lead with an icon')
+assert.match(museNav, /muse-list-foot/, 'sidebar footer holds settings, search, and new side chat')
+assert.match(museNav, /aria-label=\{tab.label\}/, 'bottom tabs are icon buttons with accessible names')
+assert.match(
+  readFileSync(join(root, 'pages/chat/muse/Muse.css'), 'utf8'),
+  /\.muse-tabs[\s\S]*border-radius:\s*999px/,
+  'bottom tabs sit in a rounded capsule',
 )
 
 console.log('chatMuse.smoke: ok')
